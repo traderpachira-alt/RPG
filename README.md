@@ -37,3 +37,5 @@ npm run build    # dist/ klasörüne statik çıktı (herhangi bir statik sunucu
 - `src/assets.js` — GLB yükleme, ölçek normalizasyonu, ikon üretimi
 
 Modeller: Quaternius (CC0) — bkz. [CREDITS.md](CREDITS.md)
+
+`npm run build:artifact` — modelleri gömülü glTF `.json` dosyalarına çeviren çıktı (yalnızca `.glb` sunmayan barındırmalar için).

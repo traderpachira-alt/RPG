@@ -3,13 +3,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const BASE = './models/';
+// Bazı barındırmalar .glb sunmaz; o durumda build:artifact modelleri .json glTF'e çevirir
+const EXT = import.meta.env.VITE_MODEL_EXT || '';
 const loader = new GLTFLoader();
 const cache = new Map();
 
 export async function loadAll(paths, onProgress) {
   let done = 0;
   await Promise.all(paths.map(async (p) => {
-    const gltf = await loader.loadAsync(BASE + p);
+    const gltf = await loader.loadAsync(BASE + (EXT ? p.replace(/\.glb$/, EXT) : p));
     gltf.scene.traverse((o) => {
       if (o.isSkinnedMesh) o.frustumCulled = false; // animasyonlu modellerde sınır küresi hatalı olabiliyor
       if (o.isMesh) {
