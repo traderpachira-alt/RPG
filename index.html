@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1b2a1b" />
+  <title>Ruh Avcısı</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="topLeft">
+      <div id="playerFrame">
+        <div class="name">Avcı <span id="plLevel">Sv.1</span></div>
+        <div class="bar hp"><div id="plHp"></div><span id="plHpTxt"></span></div>
+        <div class="bar xp"><div id="plXp"></div></div>
+      </div>
+      <div id="allies"></div>
+    </div>
+    <div id="topRight">
+      <div id="gold"><span class="coin"></span><span id="goldTxt">0</span></div>
+      <canvas id="minimap" width="140" height="140"></canvas>
+      <button id="btnFull" class="small-btn" title="Tam ekran">⛶</button>
+    </div>
+    <div id="quest"></div>
+    <div id="targetFrame" class="hidden">
+      <div class="name" id="tgName"></div>
+      <div class="bar hp enemy"><div id="tgHp"></div></div>
+      <div id="tgCapture"></div>
+    </div>
+    <div id="log"></div>
+
+    <!-- Left hand: joystick zone -->
+    <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
+    <!-- Right hand: camera drag zone + action buttons -->
+    <div id="camZone"></div>
+    <div id="actions">
+      <button id="btnAttack" class="act big">⚔</button>
+      <button id="btnRoll" class="act s1">⤼<i class="cd"></i></button>
+      <button id="btnCapture" class="act s2 disabled">◈<b id="stoneCount">0</b><i class="cd"></i></button>
+      <button id="btnPotion" class="act s3">✚<b id="potionCount">0</b><i class="cd"></i></button>
+      <button id="btnBag" class="act s4">🎒</button>
+    </div>
+  </div>
+
+  <div id="overlays"></div>
+
+  <!-- Inventory -->
+  <div id="inventory" class="panel hidden">
+    <div class="panel-head">Envanter <button id="invClose" class="small-btn">✕</button></div>
+    <div class="inv-body">
+      <div id="invGrid"></div>
+      <div id="invInfo">Bir eşyaya dokun.</div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="title">Ruh Avcısı</div>
+    <div class="sub">Yaratıkları yarala, Ruh Taşı ile yakala, yanında savaştır.</div>
+    <div class="loadbar"><div id="loadFill"></div></div>
+    <div id="loadTxt">Yükleniyor…</div>
+    <button id="btnStart" class="hidden">Başla</button>
+    <div class="help">
+      <b>Mobil:</b> Sol başparmak = hareket, sağ başparmak = kamera + saldırı tuşları<br />
+      <b>PC:</b> WASD hareket · Fare sürükle kamera · Space/Sol tık saldırı · Shift yuvarlan · E yakala · Q iksir · I envanter
+    </div>
+  </div>
+  <div id="rotate">Telefonu yatay çevir ↻</div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

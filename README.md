@@ -1,0 +1,39 @@
+# Ruh Avcısı — 3D mobil RPG prototipi
+
+Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** ve **iki başparmakla** oynanan RPG prototipi.
+
+## Oynanış
+- Haritada **spawn bölgeleri** var (yerdeki halkalar). Yaratıklar bölgelerinde dolaşıp bekler; sen ya da dostun bölgeye girince **bütün grup saldırır** (Metin2 tarzı). Bölgeden uzaklaşırsan geri dönüp iyileşirler. Ölen/yakalanan yaratıklar bir süre sonra yeniden doğar.
+- Yerde ve yaratıklardan düşen **eşyalar** üzerinden geçince otomatik toplanır: Altın, Can İksiri, **Ruh Taşı**, Kemik, Maden.
+- **Yakalama:** Yaratığın canı **%30 altına** düşünce yakalanabilir olur (can barı mavi parlar, ◈ tuşu yanar). Her deneme **1 Ruh Taşı** harcar. Başarı şansı eşikte %25, can sıfıra yaklaştıkça %90'a çıkar. Başarısız olursa taş kırılır.
+- Yakalanan yaratık **dost** olur (yeşil halka): seni takip eder, senin hedefine ve sana saldıranlara saldırır, savaş dışında iyileşir. En fazla 3 dost.
+- Öldürmeler XP verir, seviye atlayınca can ve hasar artar.
+
+## Kontroller
+| | Mobil (yatay) | PC |
+|---|---|---|
+| Hareket | Sol başparmak: ekranın sol yarısında dokunduğun yerde joystick | WASD / ok tuşları |
+| Kamera | Sağ başparmak: ekranın sağ yarısında sürükle | Fare ile sürükle |
+| Saldırı | ⚔ (basılı tut = sürekli; hedef uzaktaysa otomatik yürür) | Space / sol tık |
+| Yuvarlanma (hasar almaz) | ⤼ | Shift |
+| Yakala | ◈ | E |
+| İksir | ✚ | Q |
+| Envanter | 🎒 | I / B / Tab |
+
+## Çalıştırma
+```bash
+npm install
+npm run dev      # http://localhost:5173 — telefondan aynı ağda IP:5173 ile açılabilir
+npm run build    # dist/ klasörüne statik çıktı (herhangi bir statik sunucuda yayınlanabilir)
+```
+
+## Kod yapısı
+- `src/config.js` — yaratık türleri, bölgeler, eşyalar, denge ayarları (oyunu buradan ayarla)
+- `src/entities.js` — Oyuncu, Yaratık (düşman/dost yapay zekâsı), yerdeki eşya
+- `src/main.js` — oyun döngüsü, savaş, ganimet, yakalama, kamera
+- `src/input.js` — sanal joystick, kamera sürükleme, tuşlar, klavye
+- `src/ui.js` — HUD, can barları, hasar yazıları, mini harita, envanter paneli
+- `src/world.js` — zemin, ışık, ağaçlar/kayalar, çarpışma
+- `src/assets.js` — GLB yükleme, ölçek normalizasyonu, ikon üretimi
+
+Modeller: Quaternius (CC0) — bkz. [CREDITS.md](CREDITS.md)
