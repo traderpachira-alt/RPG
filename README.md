@@ -3,11 +3,18 @@
 Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** ve **iki başparmakla** oynanan RPG prototipi.
 
 ## Oynanış
+- Başlangıçta **sınıf** seçilir:
+  - **Savaşçı**: yakın dövüş, yüksek can, önündeki tüm düşmanlara vurur.
+  - **Okçu**: uzaktan ok atar (13 m).
+  - **Büyücü**: patlayan büyü küresiyle alan hasarı verir (12 m), canı düşük.
 - Haritada **spawn bölgeleri** var (yerdeki halkalar). Yaratıklar bölgelerinde dolaşıp bekler; sen ya da dostun bölgeye girince **bütün grup saldırır** (Metin2 tarzı). Bölgeden uzaklaşırsan geri dönüp iyileşirler. Ölen/yakalanan yaratıklar bir süre sonra yeniden doğar.
 - Yerde ve yaratıklardan düşen **eşyalar** üzerinden geçince otomatik toplanır: Altın, Can İksiri, **Ruh Taşı**, Kemik, Maden.
 - **Yakalama:** Yaratığın canı **%30 altına** düşünce yakalanabilir olur (can barı mavi parlar, ◈ tuşu yanar). Her deneme **1 Ruh Taşı** harcar. Başarı şansı eşikte %25, can sıfıra yaklaştıkça %90'a çıkar. Başarısız olursa taş kırılır.
 - Yakalanan yaratık **dost** olur (yeşil halka): seni takip eder, senin hedefine ve sana saldıranlara saldırır, savaş dışında iyileşir. En fazla 3 dost.
 - Öldürmeler XP verir, seviye atlayınca can ve hasar artar.
+- **Dost komutları:** ⚔ Saldır (dostlar hedefine kilitlenir) · ↩ Geri gel (her şeyi bırakıp yanına döner, 4 sn düşmanları yok sayar).
+- **Ekipman:** Silah / Zırh / Takı slotları. Yaratıklardan ekipman düşer (mor ışık). Silahlar sınıfa özeldir, seviye şartı vardır. Demir ve Altın zırh kafaya miğfer ekler.
+- **Güçlendirme:** +0'dan +9'a kadar. Altın + Kemik + Maden harcar, başarı şansı %100'den %30'a düşer. Başarısızlıkta eşya korunur, malzeme gider. İşine yaramayan ekipmanı altına satabilirsin.
 
 ## Kontroller
 | | Mobil (yatay) | PC |
@@ -18,7 +25,8 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
 | Yuvarlanma (hasar almaz) | ⤼ | Shift |
 | Yakala | ◈ | E |
 | İksir | ✚ | Q |
-| Envanter | 🎒 | I / B / Tab |
+| Envanter / ekipman | 🎒 | I / B / Tab |
+| Dost: Saldır / Geri gel | Sol ortadaki yeşil tuşlar | 1 / 2 |
 
 ## Tarayıcıda oyna
 **https://traderpachira-alt.github.io/RPG/** — her push'ta GitHub Actions ile otomatik yayınlanır (`.github/workflows/pages.yml`).

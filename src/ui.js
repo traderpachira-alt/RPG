@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { ITEMS, ZONES, MONSTERS, CAPTURE, PLAYER, WORLD_SIZE } from './config.js';
-import { INV_SLOTS } from './inventory.js';
+import { ITEMS, ZONES, MONSTERS, CAPTURE, PLAYER, WORLD_SIZE, GEAR, CLASSES, SLOT_NAMES, UPGRADE } from './config.js';
+import { INV_SLOTS, itemDef, isGear } from './inventory.js';
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const $ = (id) => document.getElementById(id);
 const v = new THREE.Vector3();
@@ -12,7 +14,7 @@ export class UI {
     this.portraits = portraits;
     this.overlay = $('overlays');
     this.bars = new Map(); // entity -> element
-    this.sel = -1;
+    this.sel = null; // {where:'inv', i} | {where:'eq', slot}
     this.mm = $('minimap').getContext('2d');
     this.allyKey = '';
     $('invClose').addEventListener('click', () => this.toggleInventory(false));
@@ -82,6 +84,8 @@ export class UI {
     $('plHpTxt').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
     $('plXp').style.width = (p.xp / p.xpNext * 100) + '%';
     $('plLevel').textContent = 'Sv.' + p.level;
+    $('plName').textContent = p.cls.name;
+    $('allyCmds').classList.toggle('hidden', game.allies.length === 0);
     $('goldTxt').textContent = inv.gold;
     $('stoneCount').textContent = inv.count('stone');
     $('potionCount').textContent = inv.count('potion');
@@ -183,27 +187,78 @@ export class UI {
 
   renderInventory(game) {
     if (!this.invOpen) return;
-    const inv = game.inventory;
+    const inv = game.inventory, p = game.player;
+    const sel = this.sel;
+    const slotHtml = (it, extra = '') => {
+      if (!it) return `<div class="slot ${extra}"></div>`;
+      const gear = isGear(it.id);
+      const locked = gear && game.canEquip(it.id);
+      return `<div class="slot ${gear ? 'gear' : ''} ${locked ? 'locked' : ''} ${extra}"><img src="${this.icons[it.id]}">` +
+        (it.plus ? `<span class="plus">+${it.plus}</span>` : '') +
+        `<span class="qty">${it.qty > 1 ? it.qty : ''}</span></div>`;
+    };
+
+    // Ekipman sütunu
+    $('equipSlots').innerHTML = Object.entries(SLOT_NAMES).map(([slot, label]) => {
+      const it = p.equip[slot];
+      const isSel = sel?.where === 'eq' && sel.slot === slot;
+      return `<div class="eqSlot" data-slot="${slot}">${slotHtml(it, isSel ? 'sel' : '')}<div><div class="lbl">${label}</div><div class="nm">${it ? esc(game.gearName(it)) : '—'}</div></div></div>`;
+    }).join('');
+    const [d0, d1] = p.dmgRange;
+    $('statBox').innerHTML = `<b>${p.cls.name}</b> Sv.${p.level}<br>Hasar: <b>${d0}-${d1}</b><br>Can: <b>${p.maxHp}</b> · Savunma: <b>${Math.floor(p.def)}</b><br>Kritik: <b>%${Math.round(p.crit * 100)}</b>` +
+      (p.capBonus ? `<br>Yakalama: <b>+%${Math.round(p.capBonus * 100)}</b>` : '') + `<br>Dostlar: <b>${game.allies.length}/${PLAYER.maxAllies}</b>`;
+    $('equipSlots').querySelectorAll('.eqSlot').forEach((el) => el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); this.sel = { where: 'eq', slot: el.dataset.slot }; this.renderInventory(game);
+    }));
+
+    // Envanter ızgarası
     const grid = $('invGrid');
     grid.innerHTML = '';
     for (let i = 0; i < INV_SLOTS; i++) {
-      const s = inv.slots[i];
-      const el = document.createElement('div');
-      el.className = 'slot' + (i === this.sel ? ' sel' : '');
-      if (s) el.innerHTML = `<img src="${this.icons[s.id]}"><span class="qty">${s.qty > 1 ? s.qty : ''}</span>`;
-      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.sel = i; this.renderInventory(game); });
+      const wrap = document.createElement('div');
+      wrap.innerHTML = slotHtml(inv.slots[i], sel?.where === 'inv' && sel.i === i ? 'sel' : '');
+      const el = wrap.firstChild;
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.sel = { where: 'inv', i }; this.renderInventory(game); });
       grid.appendChild(el);
     }
+
+    // Bilgi paneli
     const info = $('invInfo');
-    const s = inv.slots[this.sel];
-    if (s) {
-      const def = ITEMS[s.id];
-      info.innerHTML = `<h4>${def.name}</h4><div>${def.desc}</div><div style="opacity:.7;margin-top:4px">Adet: ${s.qty}</div>` +
-        (def.usable ? '<button id="invUse">Kullan</button>' : '');
-      $('invUse')?.addEventListener('click', () => { game.useItem(s.id); });
-    } else {
-      info.innerHTML = `<h4>Altın: ${inv.gold}</h4>Bir eşyaya dokun.<br><br><b>Dostlar:</b> ${game.allies.length}/${PLAYER.maxAllies}<br>` +
-        game.allies.map((a) => `${MONSTERS[a.type].name} (${Math.ceil(a.hp)}/${a.maxHp})`).join('<br>');
+    const it = sel ? game.gearRef(sel) : null;
+    if (!it) { info.innerHTML = `<h4>Altın: ${inv.gold}</h4>Bir eşyaya ya da ekipman slotuna dokun.<br><br>Kemik: ${inv.count('bone')} · Maden: ${inv.count('ore')}`; return; }
+    const def = itemDef(it.id);
+    if (!isGear(it.id)) {
+      info.innerHTML = `<h4>${esc(def.name)}</h4><div>${esc(def.desc)}</div><div style="opacity:.7;margin-top:4px">Adet: ${it.qty}</div>` +
+        (def.usable ? '<div class="row"><button id="invUse">Kullan</button></div>' : '');
+      $('invUse')?.addEventListener('click', () => game.useItem(it.id));
+      return;
     }
+    const plus = it.plus || 0;
+    const lines = [];
+    if (def.slot === 'weapon') lines.push(`Hasar +${(def.atk || 0) + plus * UPGRADE.atk}`);
+    if (def.hp || (def.slot !== 'weapon' && plus)) lines.push(`Can +${(def.hp || 0) + (def.slot !== 'weapon' ? plus * UPGRADE.hp : 0)}`);
+    if (def.def) lines.push(`Savunma +${Math.floor(def.def + plus * UPGRADE.def)}`);
+    if (def.crit) lines.push(`Kritik +%${Math.round(def.crit * 100)}`);
+    if (def.cap) lines.push(`Yakalama şansı +%${Math.round(def.cap * 100)}`);
+    const req = [def.cls ? CLASSES[def.cls].name : 'Tüm sınıflar', `Sv.${def.lvl}`].join(' · ');
+    const err = game.canEquip(it.id);
+    let html = `<h4>${esc(game.gearName(it))}</h4><div>${SLOT_NAMES[def.slot]} · ${req}</div><div>${lines.join('<br>')}</div>`;
+    if (err && sel.where === 'inv') html += `<div class="bad">${esc(err)}</div>`;
+    const up = game.upgradeInfo(it);
+    if (up) {
+      const c = up.cost, ok = (have, need) => have >= need ? '' : 'no';
+      html += `<div class="cost">+${plus} → +${plus + 1} · Şans %${Math.round(up.chance * 100)}<br>` +
+        `<span class="${ok(inv.gold, c.coin)}">${c.coin} Altın</span> · <span class="${ok(inv.count('bone'), c.bone)}">${c.bone} Kemik</span> · <span class="${ok(inv.count('ore'), c.ore)}">${c.ore} Maden</span></div>`;
+    } else html += '<div class="cost">En üst seviye (+9)</div>';
+    html += '<div class="row">';
+    if (sel.where === 'inv') html += `${err ? '' : '<button id="invEquip">Kuşan</button>'}<button id="invSell">Sat (${game.sellPrice(it)})</button>`;
+    else if (def.slot !== 'weapon') html += '<button id="invUnequip">Çıkar</button>';
+    if (up) html += '<button id="invUp">Güçlendir</button>';
+    html += '</div>';
+    info.innerHTML = html;
+    $('invEquip')?.addEventListener('click', () => { game.equipFromSlot(sel.i); this.sel = { where: 'eq', slot: def.slot }; this.renderInventory(game); });
+    $('invUnequip')?.addEventListener('click', () => { game.unequip(sel.slot); this.sel = null; this.renderInventory(game); });
+    $('invSell')?.addEventListener('click', () => { game.sell(sel.i); this.sel = null; this.renderInventory(game); });
+    $('invUp')?.addEventListener('click', () => { game.upgrade(sel); this.renderInventory(game); });
   }
 }

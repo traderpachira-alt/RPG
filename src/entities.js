@@ -1,10 +1,56 @@
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
-import { MONSTERS, PLAYER } from './config.js';
+import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE } from './config.js';
 
 const tmp = new THREE.Vector3();
-export const SWORD_ROT = { x: 0, y: 0, z: 0 };
-export const SWORD_POS = { x: 0, y: 0, z: 0 };
+// Silahların eldeki duruşu (kemik uzayında, metre/radyan)
+export const WEAPON_POSE = {
+  warrior: { rot: [0, 0, 0], pos: [0, 0, 0] },
+  archer: { rot: [0, 0, Math.PI / 2], pos: [0, 0, 0] },
+  mage: { rot: [0, 0, Math.PI / 2], pos: [0, 0, 0] },
+};
+export const HELMET_POSE = { rot: [0, 0, 0], pos: [0, 0, 0] };
+
+/** Nesneyi kemiğe takar; kemiğin dünya ölçeğini sıfırlar, pozu metre cinsinden uygular */
+function attachScaled(actor, bone, obj, pose) {
+  actor.root.updateMatrixWorld(true);
+  const ws = bone.getWorldScale(new THREE.Vector3());
+  obj.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+  obj.rotation.set(...pose.rot);
+  obj.position.set(pose.pos[0] / ws.x, pose.pos[1] / ws.y, pose.pos[2] / ws.z);
+  bone.add(obj);
+}
+
+/** Silah modeli: kılıç/yay doğrudan, asa = sap + kristal */
+export function makeWeaponModel(g) {
+  const grp = new THREE.Group();
+  if (g.staff) {
+    // Kılıç modelinin uzun ekseni boyunca bir asa kur (eldeki duruş kılıçla aynı olsun)
+    const ref = instantiate('items/Sword.glb', 0.95).root;
+    const size = new THREE.Box3().setFromObject(ref).getSize(new THREE.Vector3());
+    const axis = size.x > size.y && size.x > size.z ? 'x' : size.y > size.z ? 'y' : 'z';
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.3, 6), new THREE.MeshLambertMaterial({ color: 0x5a3a1e }));
+    const { root: gem } = instantiate(g.model, 0.22);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: g.staff, transparent: true, opacity: 0.35, depthWrite: false }));
+    const inner = new THREE.Group();
+    stick.position.y = 0.2; gem.position.y = 0.85; glow.position.y = 0.95;
+    inner.add(stick, gem, glow);
+    // y ekseninden referans eksene çevir
+    if (axis === 'x') inner.rotation.z = -Math.PI / 2;
+    else if (axis === 'z') inner.rotation.x = Math.PI / 2;
+    grp.add(inner);
+    grp.userData.tip = glow;
+  } else {
+    const { root } = instantiate(g.model, g.cls === 'archer' ? 0.9 : g.atk >= 7 ? 1.15 : 0.95);
+    if (g.cls === 'archer') {
+      // yayı tutma noktası ortada olsun
+      const c = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
+      root.position.sub(c);
+    }
+    grp.add(root);
+  }
+  return grp;
+}
 
 function angleTo(from, to) { return Math.atan2(to.x - from.x, to.z - from.z); }
 function lerpAngle(a, b, t) {
@@ -50,45 +96,94 @@ class Actor {
 
 /* ======================= OYUNCU ======================= */
 export class Player extends Actor {
-  constructor() {
+  constructor(clsId) {
     super('characters/KnightCharacter.glb', 1.8, {
       idle: 'Idle_swordRight', run: 'Run_swordRight', walk: 'Walking', attack: 'Run_swordAttack',
       attack2: 'swordAttackJump', roll: 'Roll_sword', death: 'Death',
     }, 'height');
     this.actions.attack2?.setLoop(THREE.LoopOnce, 1);
+    this.clsId = clsId;
+    this.cls = CLASSES[clsId];
+    this.team = 'player';
     this.radius = 0.45;
     this.level = 1; this.xp = 0;
-    this.maxHp = PLAYER.maxHp; this.hp = this.maxHp;
-    this.dmgMul = 1;
     this.atkTimer = 0; this.atkLock = 0; this.hitPending = null; this.combo = 0;
     this.rollTimer = 0; this.rollCd = 0; this.rollDir = new THREE.Vector3();
     this.potionCd = 0; this.captureCd = 0;
     this.target = null;
     this.regenTimer = 0;
-    this.#attachSword();
+    this.equip = { weapon: null, armor: null, accessory: null };
+    // Zırh materyali oyuncuya özel: sınıf rengine boyanabilsin
+    this.armorMats = [];
+    this.model.traverse((o) => {
+      if (!o.isMesh) return;
+      const clone = (m) => { const c = m.clone(); if (/armor/i.test(m.name)) this.armorMats.push(c); return c; };
+      o.material = Array.isArray(o.material) ? o.material.map(clone) : clone(o.material);
+    });
+    this.hand = this.model.getObjectByName('PalmR');
+    this.head = this.model.getObjectByName('Head');
+    this.recalc();
+    this.hp = this.maxHp;
     this.play('idle', 0);
   }
 
-  #attachSword() {
-    const hand = this.model.getObjectByName('PalmR');
-    if (!hand) return;
-    const { root } = instantiate('items/Sword.glb', 0.95);
-    this.root.updateMatrixWorld(true);
-    const ws = hand.getWorldScale(new THREE.Vector3());
-    root.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-    root.rotation.set(SWORD_ROT.x, SWORD_ROT.y, SWORD_ROT.z);
-    root.position.set(SWORD_POS.x / ws.x, SWORD_POS.y / ws.y, SWORD_POS.z / ws.z);
-    hand.add(root);
-    this.sword = root;
+  /** Seviye + ekipmandan statları hesaplar */
+  recalc() {
+    const c = this.cls, L = this.level - 1;
+    let atk = 0, hp = 0, def = 0, crit = 0.05, cap = 0;
+    for (const it of Object.values(this.equip)) {
+      if (!it) continue;
+      const g = GEAR[it.id], p = it.plus || 0;
+      if (g.slot === 'weapon') atk += (g.atk || 0) + p * UPGRADE.atk;
+      else hp += p * UPGRADE.hp;
+      hp += g.hp || 0;
+      def += (g.def || 0) + (g.slot === 'armor' ? p * UPGRADE.def : 0);
+      crit += g.crit || 0; cap += g.cap || 0;
+    }
+    this.maxHp = Math.round(c.hp + L * 15 + hp);
+    if (this.hp !== undefined) this.hp = Math.min(this.hp, this.maxHp);
+    this.atkBonus = atk; this.def = def; this.crit = crit; this.capBonus = cap;
+    this.dmgMul = 1 + 0.12 * L;
   }
+  get dmgRange() {
+    const [a, b] = this.cls.dmg;
+    return [Math.round(a * this.dmgMul + this.atkBonus), Math.round(b * this.dmgMul + this.atkBonus)];
+  }
+  rollDmg() {
+    const [a, b] = this.dmgRange;
+    const crit = Math.random() < this.crit;
+    return { n: Math.round((a + Math.random() * (b - a)) * (crit ? 1.8 : 1)), crit };
+  }
+  get range() { return this.cls.range; }
+
+  /** Elindeki silah ve kafadaki miğferi günceller */
+  refreshVisuals() {
+    if (this.weaponObj) { this.weaponObj.removeFromParent(); this.weaponObj = null; }
+    if (this.helmetObj) { this.helmetObj.removeFromParent(); this.helmetObj = null; }
+    const w = this.equip.weapon && GEAR[this.equip.weapon.id];
+    if (w && this.hand) {
+      const obj = makeWeaponModel(w);
+      attachScaled(this, this.hand, obj, WEAPON_POSE[w.cls] || WEAPON_POSE.warrior);
+      this.weaponObj = obj;
+    }
+    const a = this.equip.armor && GEAR[this.equip.armor.id];
+    const color = new THREE.Color(a?.tint ?? this.cls.color);
+    for (const m of this.armorMats) m.color.copy(color);
+    if (a?.helmet && this.head) {
+      const { root } = instantiate(a.helmet, 0.5);
+      const h = new THREE.Group(); h.add(root);
+      attachScaled(this, this.head, h, HELMET_POSE);
+      this.helmetObj = h;
+    }
+  }
+
   get xpNext() { return 40 + (this.level - 1) * 35; }
-  get dmgRoll() { const [a, b] = PLAYER.dmg; return Math.round((a + Math.random() * (b - a)) * this.dmgMul); }
 
   gainXp(n, game) {
     this.xp += n;
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++;
-      this.maxHp += 15; this.hp = this.maxHp; this.dmgMul += 0.12;
+      this.recalc(); this.hp = this.maxHp;
       game.ui.log(`Seviye atladın! Sv.${this.level}`, 'good');
       game.ui.floatText(this.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
     }
@@ -96,6 +191,7 @@ export class Player extends Actor {
 
   takeDamage(n, game) {
     if (this.dead || this.rollTimer > 0) return; // yuvarlanırken hasar alınmaz
+    n = Math.max(1, Math.round(n - this.def));
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, '-' + n, 'player');
     this.regenTimer = 5;
@@ -124,11 +220,11 @@ export class Player extends Actor {
 
     // Can yenilenmesi (savaş dışında)
     this.regenTimer -= dt;
-    if (this.regenTimer <= 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 4);
+    if (this.regenTimer <= 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * (3 + this.maxHp * 0.02));
 
     if (this.hitPending) {
       this.hitPending.t -= dt;
-      if (this.hitPending.t <= 0) { game.playerHit(this); this.hitPending = null; }
+      if (this.hitPending.t <= 0) { game.playerHit(this, this.hitPending.target); this.hitPending = null; }
     }
 
     // Yuvarlanma
@@ -159,14 +255,13 @@ export class Player extends Actor {
         // saldırırken hafif yön değiştirme
         this.faceTowards(Math.atan2(tmp.x, tmp.z), dt, 4);
       }
-      this.lastMoveDir = tmp.clone();
     } else if (this.autoMove && this.atkLock <= 0) {
       // Saldırı tuşuyla hedefe otomatik yürüme (Diablo tarzı)
       const t = this.autoMove;
       if (t.dead || t.team !== 'enemy') this.autoMove = null;
       else {
         const d = dist2D(this.pos, t.pos);
-        if (d > PLAYER.atkRange + t.radius - 0.3) {
+        if (d > this.range + t.radius - 0.4) {
           tmp.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize();
           this.pos.addScaledVector(tmp, PLAYER.speed * dt);
           this.faceTowards(Math.atan2(tmp.x, tmp.z), dt);
@@ -181,25 +276,27 @@ export class Player extends Actor {
 
   tryAttack(game) {
     if (this.dead || this.rollTimer > 0 || this.atkTimer > 0) return;
+    const ranged = this.cls.kind !== 'melee';
+    const seek = ranged ? this.range + 6 : 9;
     // Hedef seçimi: mevcut hedef veya en yakın düşman
     let t = this.target;
-    if (!t || t.dead || t.team !== 'enemy' || dist2D(t.pos, this.pos) > 9) t = game.nearestEnemy(this.pos, 9);
+    if (!t || t.dead || t.team !== 'enemy' || dist2D(t.pos, this.pos) > seek) t = game.nearestEnemy(this.pos, seek);
     this.target = t;
     if (t) {
       const d = dist2D(this.pos, t.pos);
-      if (d > PLAYER.atkRange + t.radius - 0.2) { this.autoMove = t; return; }
+      if (d > this.range + t.radius - 0.2) { this.autoMove = t; return; }
       this.root.rotation.y = angleTo(this.pos, t.pos);
     }
     this.autoMove = null;
     this.combo = (this.combo + 1) % 3;
-    const anim = this.combo === 2 && this.actions.attack2 ? 'attack2' : 'attack';
+    const anim = !ranged && this.combo === 2 && this.actions.attack2 ? 'attack2' : 'attack';
     this.play(anim, 0.08, true);
     const a = this.actions[anim];
     const len = this.clipLen(anim);
     a.timeScale = len > 0.8 ? len / 0.6 : 1; // animasyonu ~0.6 sn'ye sıkıştır
-    this.atkTimer = PLAYER.atkCd;
-    this.atkLock = 0.42;
-    this.hitPending = { t: 0.22 };
+    this.atkTimer = this.cls.cd;
+    this.atkLock = ranged ? 0.32 : 0.42;
+    this.hitPending = { t: ranged ? 0.18 : 0.22, target: t };
   }
 
   tryRoll(game, mvDir) {
@@ -244,10 +341,10 @@ export class Monster extends Actor {
   get hpRatio() { return this.hp / this.maxHp; }
 
   /** Saldırıya uğradığında: hasar uygula ve saldırgana kilitlen */
-  takeDamage(n, attacker, game) {
+  takeDamage(n, attacker, game, crit = false) {
     if (this.dead) return;
     this.hp = Math.max(0, this.hp - n);
-    game.ui.floatText(this.pos, String(n), this.team === 'ally' ? 'player' : 'enemy', this.def.size + (this.flyBase || 0));
+    game.ui.floatText(this.pos, crit ? n + '!' : String(n), this.team === 'ally' ? 'player' : crit ? 'crit' : 'enemy', this.def.size + (this.flyBase || 0));
     // geri tepme
     if (attacker) {
       tmp.set(this.pos.x - attacker.pos.x, 0, this.pos.z - attacker.pos.z).normalize();
@@ -376,19 +473,30 @@ export class Monster extends Actor {
     }
   }
 
+  /** Dost komutları: 'attack' = belirtilen düşmana saldır, 'recall' = her şeyi bırakıp yanıma gel */
+  command(type, target) {
+    if (type === 'recall') { this.target = null; this.recallTimer = 4; this.forced = null; }
+    else if (type === 'attack' && target) { this.target = target; this.forced = target; this.recallTimer = 0; }
+  }
+
   #allyAI(dt, game) {
     const p = game.player;
+    this.recallTimer = Math.max(0, (this.recallTimer || 0) - dt);
     // Savaşta değilse yavaşça iyileş
     if (!this.target) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.03 * dt);
-    if (this.target && (this.target.dead || this.target.team !== 'enemy' || dist2D(p.pos, this.target.pos) > 18)) this.target = null;
-    if (!this.target) {
+    if (this.forced && (this.forced.dead || this.forced.team !== 'enemy')) this.forced = null;
+    if (this.forced) this.target = this.forced; // saldır komutu: hedefi bırakma
+    const leash = this.forced ? 35 : 18;
+    if (this.target && (this.target.dead || this.target.team !== 'enemy' || dist2D(p.pos, this.target.pos) > leash)) this.target = null;
+    if (this.recallTimer > 0) this.target = null; // geri gel komutu: düşmanları yok say
+    else if (!this.target) {
       // Oyuncunun hedefine ya da oyuncuya saldıran düşmana yardım et
       const pt = p.target;
       if (pt && !pt.dead && pt.team === 'enemy' && pt.state === 'chase' && dist2D(p.pos, pt.pos) < 14) this.target = pt;
       else this.target = game.enemyAttacking(p.pos, 12);
     }
     const dp = dist2D(this.pos, p.pos);
-    if (this.target && dp < 22) { this.#fight(this.target, dt, game); return; }
+    if (this.target && (dp < 22 || this.forced)) { this.#fight(this.target, dt, game); return; }
     // Takip: oyuncunun arkasında yarım daire
     const idx = game.allies.indexOf(this);
     const ang = p.root.rotation.y + Math.PI + (idx - 1) * 0.8;
@@ -414,7 +522,7 @@ export class Pickup {
     // Parlak işaret
     const glow = new THREE.Mesh(
       new THREE.CircleGeometry(0.35, 20),
-      new THREE.MeshBasicMaterial({ color: id === 'stone' ? 0x6fd8ff : 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: GEAR[id] ? 0xc77dff : id === 'stone' ? 0x6fd8ff : 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false }),
     );
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03;
     this.root.add(glow);

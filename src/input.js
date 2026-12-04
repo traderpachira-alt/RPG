@@ -28,7 +28,7 @@ export class Input {
     zone.addEventListener('pointerdown', (e) => {
       if (this.joy.id !== null || e.pointerType === 'mouse') return;
       e.preventDefault();
-      zone.setPointerCapture(e.pointerId);
+      try { zone.setPointerCapture(e.pointerId); } catch { /* yok say */ }
       this.joy.id = e.pointerId;
       // Joystick parmağın değdiği yere gelir (dinamik joystick)
       const rect = zone.getBoundingClientRect();
@@ -67,7 +67,7 @@ export class Input {
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       this.cam.id = e.pointerId; this.cam.x = e.clientX; this.cam.y = e.clientY;
       this.cam.moved = 0; this.cam.t = performance.now();
-      e.target.setPointerCapture?.(e.pointerId);
+      try { e.target.setPointerCapture?.(e.pointerId); } catch { /* yok say */ }
     };
     const move = (e) => {
       if (e.pointerId !== this.cam.id) return;
@@ -95,12 +95,12 @@ export class Input {
   }
 
   #setupButtons() {
-    const map = { btnAttack: 'attack', btnRoll: 'roll', btnCapture: 'capture', btnPotion: 'potion', btnBag: 'bag' };
+    const map = { btnAttack: 'attack', btnRoll: 'roll', btnCapture: 'capture', btnPotion: 'potion', btnBag: 'bag', btnAllyAttack: 'allyAttack', btnAllyRecall: 'allyRecall' };
     for (const [id, action] of Object.entries(map)) {
       const el = document.getElementById(id);
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
-        el.setPointerCapture(e.pointerId);
+        try { el.setPointerCapture(e.pointerId); } catch { /* bazı tarayıcılar reddedebilir */ }
         el.classList.add('pressed');
         this.pressed.add(action);
         this.held.add(action);
@@ -112,7 +112,7 @@ export class Input {
   }
 
   #setupKeyboard() {
-    const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'capture', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag' };
+    const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'capture', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', Digit1: 'allyAttack', Digit2: 'allyRecall' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);

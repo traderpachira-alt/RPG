@@ -140,7 +140,7 @@ export function makeIcons(itemDefs) {
     const box = new THREE.Box3().setFromObject(root);
     const c = box.getCenter(new THREE.Vector3());
     const rad = box.getSize(new THREE.Vector3()).length() / 2;
-    cam.position.set(c.x, c.y, c.z + rad / Math.tan(THREE.MathUtils.degToRad(15)) * 1.05);
+    cam.position.set(c.x, c.y, c.z + rad / Math.tan(THREE.MathUtils.degToRad(15)) * 0.82);
     cam.lookAt(c);
     r.render(scene, cam);
     icons[id] = r.domElement.toDataURL();

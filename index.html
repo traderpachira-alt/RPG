@@ -16,11 +16,15 @@
   <div id="hud" class="hidden">
     <div id="topLeft">
       <div id="playerFrame">
-        <div class="name">Avcı <span id="plLevel">Sv.1</span></div>
+        <div class="name"><span id="plName" style="color:inherit;margin:0">Avcı</span> <span id="plLevel">Sv.1</span></div>
         <div class="bar hp"><div id="plHp"></div><span id="plHpTxt"></span></div>
         <div class="bar xp"><div id="plXp"></div></div>
       </div>
       <div id="allies"></div>
+    </div>
+    <div id="allyCmds" class="hidden">
+      <button id="btnAllyAttack" class="cmd">⚔ Saldır</button>
+      <button id="btnAllyRecall" class="cmd">↩ Geri gel</button>
     </div>
     <div id="topRight">
       <div id="gold"><span class="coin"></span><span id="goldTxt">0</span></div>
@@ -54,6 +58,10 @@
   <div id="inventory" class="panel hidden">
     <div class="panel-head">Envanter <button id="invClose" class="small-btn">✕</button></div>
     <div class="inv-body">
+      <div id="equipCol">
+        <div id="equipSlots"></div>
+        <div id="statBox"></div>
+      </div>
       <div id="invGrid"></div>
       <div id="invInfo">Bir eşyaya dokun.</div>
     </div>
@@ -64,10 +72,13 @@
     <div class="sub">Yaratıkları yarala, Ruh Taşı ile yakala, yanında savaştır.</div>
     <div class="loadbar"><div id="loadFill"></div></div>
     <div id="loadTxt">Yükleniyor…</div>
-    <button id="btnStart" class="hidden">Başla</button>
+    <div id="classPick" class="hidden">
+      <div class="pickTitle">Sınıfını seç</div>
+      <div id="classCards"></div>
+    </div>
     <div class="help">
       <b>Mobil:</b> Sol başparmak = hareket, sağ başparmak = kamera + saldırı tuşları<br />
-      <b>PC:</b> WASD hareket · Fare sürükle kamera · Space/Sol tık saldırı · Shift yuvarlan · E yakala · Q iksir · I envanter
+      <b>PC:</b> WASD hareket · Fare sürükle kamera · Space/Sol tık saldırı · Shift yuvarlan · E yakala · Q iksir · I envanter · 1/2 dost komutları
     </div>
   </div>
   <div id="rotate">Telefonu yatay çevir ↻</div>

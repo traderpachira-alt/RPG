@@ -96,7 +96,7 @@ export class World {
         root.matrixAutoUpdate = false;
         root.traverse((o) => { o.matrixAutoUpdate = false; });
         this.scene.add(root);
-        if (big) this.colliders.push({ x, z, r: n.collide * scale });
+        if (big) this.colliders.push({ x, z, r: n.collide * scale, root, canopy: n.size > 3 ? n.size * scale * 0.45 : n.size * scale });
       }
     }
     // Harita sınırı: kenarlarda yoğun ağaç duvarı zaten var, ayrıca görünmez sınır uygulanır
@@ -128,6 +128,26 @@ export class World {
     const h = this.half - 2;
     pos.x = THREE.MathUtils.clamp(pos.x, -h, h);
     pos.z = THREE.MathUtils.clamp(pos.z, -h, h);
+  }
+
+  /** Kamera ile karakter arasındaki ağaç/kayaları bulur (kamera bunlardan önce durur) */
+  cameraBlock(from, to, ray) {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const len2 = dx * dx + dz * dz || 1;
+    const cand = [];
+    for (const c of this.colliders) {
+      // xz düzleminde doğru parçasına uzaklık
+      const t = Math.max(0, Math.min(1, ((c.x - from.x) * dx + (c.z - from.z) * dz) / len2));
+      const px = from.x + dx * t - c.x, pz = from.z + dz * t - c.z;
+      if (px * px + pz * pz < (c.canopy + 0.5) ** 2) cand.push(c.root);
+    }
+    if (!cand.length) return Infinity;
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const far = dir.length();
+    ray.set(from, dir.normalize());
+    ray.far = far;
+    const hit = ray.intersectObjects(cand, true)[0];
+    return hit ? hit.distance : Infinity;
   }
 
   update(target) {
