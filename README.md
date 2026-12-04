@@ -20,6 +20,9 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
 | İksir | ✚ | Q |
 | Envanter | 🎒 | I / B / Tab |
 
+## Tarayıcıda oyna
+**https://traderpachira-alt.github.io/RPG/** — her push'ta GitHub Actions ile otomatik yayınlanır (`.github/workflows/pages.yml`).
+
 ## Çalıştırma
 ```bash
 npm install
