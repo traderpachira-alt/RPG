@@ -11,7 +11,7 @@ const cache = new Map();
 export async function loadAll(paths, onProgress) {
   let done = 0;
   await Promise.all(paths.map(async (p) => {
-    const gltf = await loader.loadAsync(BASE + (EXT ? p.replace(/\.glb$/, EXT) : p));
+    const gltf = EXT ? await loadJsonGltf(BASE + p.replace(/\.glb$/, EXT)) : await loader.loadAsync(BASE + p);
     gltf.scene.traverse((o) => {
       if (o.isSkinnedMesh) o.frustumCulled = false; // animasyonlu modellerde sınır küresi hatalı olabiliyor
       if (o.isMesh) {
@@ -25,6 +25,39 @@ export async function loadAll(paths, onProgress) {
     cache.set(p, gltf);
     onProgress?.(++done / paths.length);
   }));
+}
+
+/**
+ * JSON'a gömülü glTF'i yükler. Bazı barındırmalar (CSP) data: URI isteklerini engellediği için
+ * base64 tampon burada çözülür ve bellekte GLB'ye geri paketlenip parse edilir.
+ */
+async function loadJsonGltf(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const json = await res.json();
+  let bin = new Uint8Array(0);
+  const buf = json.buffers?.[0];
+  if (buf?.uri?.startsWith('data:')) {
+    const b64 = buf.uri.slice(buf.uri.indexOf(',') + 1);
+    const raw = atob(b64);
+    bin = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+    delete buf.uri;
+  }
+  const enc = new TextEncoder().encode(JSON.stringify(json));
+  const jsonLen = (enc.length + 3) & ~3, binLen = (bin.length + 3) & ~3;
+  const total = 12 + 8 + jsonLen + (bin.length ? 8 + binLen : 0);
+  const out = new Uint8Array(total);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.set(enc, 20); out.fill(0x20, 20 + enc.length, 20 + jsonLen);
+  if (bin.length) {
+    const o = 20 + jsonLen;
+    dv.setUint32(o, binLen, true); dv.setUint32(o + 4, 0x004e4942, true);
+    out.set(bin, o + 8);
+  }
+  return loader.parseAsync(out.buffer, '');
 }
 
 /**
