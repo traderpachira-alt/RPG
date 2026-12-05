@@ -1,14 +1,13 @@
 // Oyun verileri: yaratık türleri, spawn bölgeleri, eşyalar.
 // Model dosyaları Kenney (CC0) paketlerinden gelir, bkz. CREDITS.md
 
-export const WORLD_SIZE = 220; // kare harita kenarı (metre)
 
 export const ITEMS = {
   coin:   { name: 'Altın',       model: 'k/mini-dungeon/coin.glb',          stack: 9999, desc: 'Para birimi.', currency: true },
   potion: { name: 'Can İksiri',  model: 'k/platformer/heart.glb',           stack: 20,   desc: '40 can yeniler. (Q)', usable: true },
-  stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Canı %30 altına düşmüş bir yaratığı yakalamak için gerekir. Can ne kadar düşükse şans o kadar yüksek. (E)' },
-  bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
-  ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
+  stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Nadir ruh kristali. Base binalarını geliştirmek için gerekir.' },
+  bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
+  ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
 };
 
 // Kenney mini karakter animasyonları (insansılar)
@@ -23,6 +22,12 @@ export const MONSTERS = {
     name: 'İskelet Asker', model: 'k/graveyard/character-skeleton.glb', size: 1.6, level: 1, measure: 'height', summon: true,
     weapon: 'k/mini-dungeon/weapon-sword.glb', tint: 0xcfffe0,
     hp: 55, dmg: 7, speed: 4.4, atkRange: 1.6, atkCd: 1.05, xp: 0, anims: HUMANOID, gear: 0, drops: [],
+  },
+  // Kemik Devi yeteneği: dev iskelet
+  giant: {
+    name: 'Kemik Devi', model: 'k/graveyard/character-skeleton.glb', size: 3.0, level: 1, measure: 'height', summon: true, giant: true,
+    weapon: 'k/mini-dungeon/weapon-sword.glb', tint: 0xffe6b8,
+    hp: 220, dmg: 18, speed: 4.6, atkRange: 2.4, atkCd: 1.4, xp: 0, anims: HUMANOID, gear: 0, drops: [],
   },
   bee: {
     name: 'Arı', model: 'k/cube-pets/animal-bee.glb', size: 1.1, level: 1, fly: 0.9,
@@ -54,6 +59,11 @@ export const MONSTERS = {
     hp: 175, dmg: 14, speed: 3.8, atkRange: 1.8, atkCd: 1.3, xp: 58, anims: HUMANOID,
     gear: 0.18, drops: [['coin', 8, 16, 1], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.55], ['potion', 1, 1, 0.3], ['stone', 1, 2, 0.28]],
   },
+  tiger: {
+    name: 'Kaplan', model: 'k/cube-pets/animal-tiger.glb', size: 1.8, level: 8,
+    hp: 240, dmg: 19, speed: 5.2, atkRange: 1.8, atkCd: 1.1, xp: 95, anims: PET,
+    gear: 0.25, drops: [['coin', 12, 24, 1], ['bone', 1, 3, 0.6], ['ore', 1, 2, 0.5], ['potion', 1, 1, 0.35], ['stone', 1, 2, 0.35]],
+  },
   ghost: {
     name: 'Hayalet', model: 'k/graveyard/character-ghost.glb', size: 1.9, level: 7, measure: 'height', fly: 0.35, ghost: true,
     hp: 150, dmg: 17, speed: 4.4, atkRange: 1.8, atkCd: 1.1, xp: 70, anims: HUMANOID,
@@ -66,31 +76,15 @@ export const MONSTERS = {
   },
 };
 
-// Metin2 tarzı spawn bölgeleri: yaratıklar bölgede bekler, oyuncu girince saldırır.
-// x,z merkez; r yarıçap; count yaratık sayısı; respawn saniye; biome: bölgenin süsü
-export const ZONES = [
-  { type: 'bee',      x: 22,  z: -14, r: 9,  count: 4, respawn: 12, biome: 'meadow' },
-  { type: 'crab',     x: -20, z: 22,  r: 9,  count: 4, respawn: 12, biome: 'pond' },
-  { type: 'hog',      x: -36, z: -26, r: 10, count: 4, respawn: 15, biome: 'forest' },
-  { type: 'skeleton', x: 46,  z: 30,  r: 11, count: 4, respawn: 18, biome: 'graveyard' },
-  { type: 'zombie',   x: 64,  z: 62,  r: 11, count: 4, respawn: 20, biome: 'graveyard' },
-  { type: 'orc',      x: 66,  z: -50, r: 12, count: 4, respawn: 25, biome: 'orc' },
-  { type: 'ghost',    x: -60, z: 46,  r: 11, count: 3, respawn: 28, biome: 'haunted' },
-  { type: 'vampire',  x: -70, z: -68, r: 13, count: 3, respawn: 40, biome: 'crypt' },
-];
 
 export const PLAYER = {
   atkArc: Math.PI * 0.7,
   speed: 5.2, rollSpeed: 12, rollTime: 0.42, rollCd: 2.5, potionHeal: 40, potionCd: 3,
-  captureRange: 6, captureCd: 1.5, maxAllies: 3,
 };
-
-// Yakalama: can %30 altına düşünce aktif. Şans = 25% (eşikte) → 90% (neredeyse ölü)
-export const CAPTURE = { threshold: 0.3, minChance: 0.25, maxChance: 0.9 };
 
 // Doğa (Kenney Nature Kit). collide: çarpışma yarıçapı. Çarpışmasızlar instanced çizilir.
 const N = 'k/nature/';
-export const NATURE = [
+const NATURE_GREEN = [
   // size: ölçek çarpanı (Kenney birimi), canopy: kamera engel yarıçapı
   { model: N + 'tree_oak.glb', size: 4.4, count: 34, collide: 0.6, canopy: 2.2 },
   { model: N + 'tree_default.glb', size: 3.8, count: 34, collide: 0.6, canopy: 2 },
@@ -117,12 +111,171 @@ export const NATURE = [
   { model: N + 'mushroom_tanGroup.glb', size: 2, count: 40 },
 ];
 
+const NATURE_GRAVE = [
+  { model: N + 'tree_tall_dark.glb', size: 3.8, count: 34, collide: 0.6, canopy: 1.8 },
+  { model: N + 'tree_default_dark.glb', size: 3.6, count: 30, collide: 0.6, canopy: 2 },
+  { model: N + 'tree_oak_dark.glb', size: 4.2, count: 26, collide: 0.6, canopy: 2.2 },
+  { model: N + 'tree_thin_dark.glb', size: 4.4, count: 26, collide: 0.4, canopy: 1.2 },
+  { model: 'k/graveyard/pine-crooked.glb', size: 3, count: 22, collide: 0.6, canopy: 1.6 },
+  { model: 'k/graveyard/pine-fall-crooked.glb', size: 3, count: 16, collide: 0.6, canopy: 1.6 },
+  { model: N + 'rock_largeA.glb', size: 2.6, count: 20, collide: 1.1, canopy: 1.4 },
+  { model: N + 'rock_tallB.glb', size: 2.6, count: 16, collide: 0.9, canopy: 1.2 },
+  { model: N + 'stone_tallA.glb', size: 2.4, count: 14, collide: 0.9, canopy: 1.2 },
+  { model: 'k/graveyard/gravestone-broken.glb', size: 2.15, count: 40, collide: 0.35 },
+  { model: 'k/graveyard/gravestone-round.glb', size: 2.15, count: 30, collide: 0.3 },
+  { model: N + 'stump_round.glb', size: 2.6, count: 16, collide: 0.4 },
+  { model: N + 'grass.glb', tint: 0x9a9ab8, size: 1.7, count: 380 },
+  { model: N + 'grass_large.glb', tint: 0x9a9ab8, size: 2, count: 240 },
+  { model: N + 'mushroom_tanGroup.glb', size: 2, count: 70 },
+  { model: N + 'mushroom_redGroup.glb', size: 2, count: 30 },
+  { model: 'k/graveyard/pumpkin-carved.glb', size: 2.15, count: 26 },
+  { model: 'k/graveyard/candle-multiple.glb', size: 2.15, count: 24 },
+];
+
+const NATURE_AUTUMN = [
+  { model: N + 'tree_oak_fall.glb', size: 4.4, count: 34, collide: 0.6, canopy: 2.2 },
+  { model: N + 'tree_default_fall.glb', size: 3.8, count: 30, collide: 0.6, canopy: 2 },
+  { model: N + 'tree_detailed_fall.glb', size: 4.4, count: 26, collide: 0.6, canopy: 2.4 },
+  { model: N + 'tree_fat_fall.glb', size: 4.6, count: 20, collide: 0.7, canopy: 2.4 },
+  { model: N + 'tree_simple_fall.glb', size: 4.4, count: 20, collide: 0.5, canopy: 1.4 },
+  { model: N + 'tree_oak_fall.glb', size: 3.4, count: 18, collide: 0.5, canopy: 1.8 },
+  { model: N + 'rock_largeA.glb', size: 2.6, count: 18, collide: 1.1, canopy: 1.4 },
+  { model: N + 'rock_largeD.glb', size: 2.6, count: 14, collide: 1.1, canopy: 1.4 },
+  { model: N + 'rock_tallD.glb', size: 2.8, count: 12, collide: 0.7, canopy: 1.2 },
+  { model: N + 'log.glb', size: 3, count: 14, collide: 0.6 },
+  { model: N + 'log_stack.glb', size: 3, count: 8, collide: 0.8 },
+  { model: N + 'stump_round.glb', size: 2.6, count: 16, collide: 0.4 },
+  { model: N + 'plant_bush.glb', tint: 0xe0a050, size: 3, count: 50 },
+  { model: N + 'plant_bushDetailed.glb', tint: 0xe0a050, size: 2.6, count: 40 },
+  { model: N + 'grass.glb', tint: 0xe8c070, size: 1.7, count: 500 },
+  { model: N + 'grass_large.glb', tint: 0xe8c070, size: 2, count: 300 },
+  { model: N + 'grass_leafs.glb', tint: 0xe8c070, size: 2.4, count: 260 },
+  { model: N + 'flower_yellowA.glb', size: 2.2, count: 100 },
+  { model: N + 'mushroom_redGroup.glb', size: 2, count: 70 },
+  { model: N + 'mushroom_tanGroup.glb', size: 2, count: 50 },
+];
+
+/* ======================= HARİTALAR ======================= */
+// Her harita: boyut, tema (gök/sis/zemin/ışık), doğa seti, Metin2 tarzı spawn bölgeleri ve geçitler.
+// Bölge: x,z merkez; r yarıçap; count yaratık; respawn sn; biome: bölge süsü
+// Geçit: x,z konum; to: hedef harita; req: gereken seviye; arrive: hedef haritada çıkılacak geçidin indeksi
+export const MAPS = {
+  vadi: {
+    name: 'Başlangıç Vadisi', size: 190, seed: 1, hub: { x: 0, z: 0, r: 18 }, spawn: { x: 0, z: 5 },
+    base: true, npc: { x: 4.5, z: 6.5 },
+    theme: {
+      horizon: 0xcfe3ee, top: 0x4f97d9, mid: 0x9cc9ea, fog: [55, 130],
+      hemi: [0xdff0ff, 0x5a6b3a, 1.15], sun: [0xffe9c4, 2.3], ground: { base: '#7f9c5a', hue: 80, sat: 28 },
+      dirt: 0xb59a6a, wisps: null,
+    },
+    nature: NATURE_GREEN,
+    zones: [
+      { type: 'bee',  x: 28,  z: -20, r: 9,  count: 5, respawn: 12, biome: 'meadow' },
+      { type: 'bee',  x: -24, z: -38, r: 8,  count: 4, respawn: 12, biome: 'meadow' },
+      { type: 'crab', x: -30, z: 26,  r: 9,  count: 4, respawn: 12, biome: 'pond' },
+      { type: 'hog',  x: 38,  z: 34,  r: 10, count: 4, respawn: 15, biome: 'forest' },
+      { type: 'hog',  x: -50, z: -6,  r: 10, count: 4, respawn: 15, biome: 'forest' },
+    ],
+    portals: [{ x: 0, z: -84, to: 'mezar', arrive: 0, req: 3, color: 0xb07aff }],
+  },
+  mezar: {
+    name: 'Lanetli Mezarlık', size: 200, seed: 2, hub: { x: 0, z: 78, r: 10 }, spawn: { x: 0, z: 76 },
+    theme: {
+      horizon: 0x6d6a88, top: 0x23203f, mid: 0x55527a, fog: [32, 100],
+      hemi: [0xa6a4d8, 0x2e2b33, 1.0], sun: [0xcfc4ff, 1.35], ground: { base: '#59664a', hue: 95, sat: 14 },
+      dirt: 0x6a5d4a, wisps: 0xb07aff,
+    },
+    nature: NATURE_GRAVE,
+    zones: [
+      { type: 'skeleton', x: -32, z: 42,  r: 11, count: 5, respawn: 18, biome: 'graveyard' },
+      { type: 'skeleton', x: 34,  z: 46,  r: 10, count: 4, respawn: 18, biome: 'graveyard' },
+      { type: 'zombie',   x: -42, z: -18, r: 11, count: 4, respawn: 20, biome: 'graveyard' },
+      { type: 'zombie',   x: 42,  z: -8,  r: 11, count: 4, respawn: 20, biome: 'graveyard' },
+      { type: 'ghost',    x: 0,   z: -42, r: 12, count: 4, respawn: 26, biome: 'haunted' },
+    ],
+    portals: [
+      { x: 0, z: 90, to: 'vadi', arrive: 0, req: 1, color: 0x7dffb0 },
+      { x: 0, z: -88, to: 'kizil', arrive: 0, req: 6, color: 0xff7a3a },
+    ],
+  },
+  kizil: {
+    name: 'Kızıl Orman', size: 200, seed: 3, hub: { x: 0, z: 78, r: 10 }, spawn: { x: 0, z: 76 },
+    theme: {
+      horizon: 0xf1d2b0, top: 0x5b86c9, mid: 0xe8c39c, fog: [45, 118],
+      hemi: [0xffe6cc, 0x6a4a2a, 1.1], sun: [0xffc58a, 2.3], ground: { base: '#93884e', hue: 48, sat: 34 },
+      dirt: 0xa5764a, wisps: 0xffb04a,
+    },
+    nature: NATURE_AUTUMN,
+    zones: [
+      { type: 'orc',     x: -36, z: 40,  r: 12, count: 5, respawn: 22, biome: 'orc' },
+      { type: 'orc',     x: 40,  z: 30,  r: 12, count: 4, respawn: 22, biome: 'orc' },
+      { type: 'tiger',   x: -42, z: -24, r: 11, count: 4, respawn: 26, biome: 'forest' },
+      { type: 'tiger',   x: 40,  z: -30, r: 11, count: 3, respawn: 26, biome: 'forest' },
+      { type: 'vampire', x: 0,   z: -62, r: 13, count: 3, respawn: 40, biome: 'crypt' },
+    ],
+    portals: [{ x: 0, z: 90, to: 'mezar', arrive: 1, req: 1, color: 0xb07aff }],
+  },
+};
+
+for (const [id, m] of Object.entries(MAPS)) m.id = id;
+
+/* ======================= YETENEKLER ======================= */
+// Seviye atladıkça açılır. key: klavye kısayolu
+export const SKILLS = {
+  summon: { name: 'Ölü Dirilt',    icon: '☠', lvl: 1, key: 'R', desc: 'Yerden iskelet asker diriltir.' },
+  shield: { name: 'Kemik Kalkanı', icon: '⛨', lvl: 2, key: '1', cd: 18, dur: 10, absorb: (l) => 30 + l * 10, desc: 'Etrafında dönen kemikler hasarı emer.' },
+  nova:   { name: 'Ruh Patlaması', icon: '✸', lvl: 4, key: '2', cd: 10, radius: 5.5, mul: 1.5, desc: 'Çevrendeki tüm düşmanları patlayan ruh dalgasıyla vurur ve iter.' },
+  drain:  { name: 'Hayat Emme',    icon: '❦', lvl: 6, key: '3', cd: 12, range: 13, time: 1.6, ticks: 6, mul: 0.55, heal: 0.6, desc: 'Hedefin canını emer, verdiğin hasarın %60\'ı kadar iyileşirsin.' },
+  giant:  { name: 'Kemik Devi',    icon: '♜', lvl: 8, key: '4', cd: 50, life: 30, desc: 'Dev bir iskelet savaşçı diriltir (sınırdan sayılmaz).' },
+};
+
+/* ======================= BASE ======================= */
+// Başlangıç vadisindeki nekromant üssü. Her bina 0-3 seviye.
+// cost(n): n. seviyeye çıkma bedeli · req: gereken oyuncu seviyesi
+export const BUILDINGS = {
+  tower:  { name: 'Nekromant Kulesi', icon: '♜', x: 0,  z: -9,  r: 2.2,
+    effect: (n) => n ? `Can +${n * 20} · Büyü hasarı +%${n * 5}` : 'Etkisiz (yıkık)' },
+  altar:  { name: 'Ruh Sunağı',       icon: '⛧', x: -9, z: -1,  r: 1.6,
+    effect: (n) => n ? `İskelet hasar/can +%${n * 15}${n >= 3 ? ' · İskelet sınırı +1' : ''}` : 'Etkisiz (yıkık)' },
+  garden: { name: 'Mezar Bahçesi',    icon: '✝', x: -7, z: 9,   r: 2.4,
+    effect: (n) => n ? `İskelet ömrü +${n * 10} sn · Dirilt bekleme -${n} sn` : 'Etkisiz (boş arsa)' },
+  forge:  { name: 'Kemik Demircisi',  icon: '⚒', x: 9,  z: -1,  r: 1.8,
+    effect: (n) => n ? `Güçlendirme şansı +%${n * 5}` : 'Etkisiz (yıkık)' },
+};
+export const BUILD_MAX = 3;
+export const BUILD_COST = (n) => [null,
+  { coin: 40, bone: 4, ore: 2, stone: 1, req: 1 },
+  { coin: 150, bone: 12, ore: 8, stone: 3, req: 4 },
+  { coin: 380, bone: 25, ore: 16, stone: 6, req: 7 },
+][n];
+
+/* ======================= GÖREVLER ======================= */
+// Yaşlı Bekçi'nin görev zinciri. kind: kill (type), summon, build (b, n), map, level, collect (item)
+export const NPC = { name: 'Yaşlı Bekçi', model: 'k/graveyard/character-keeper.glb' };
+export const QUESTS = [
+  { title: 'Uyanış', kind: 'summon', n: 2, text: 'Demek sonunda uyandın, genç nekromant. Gücün henüz zayıf. Önce ölüleri çağırmayı hatırla: topraktan iki iskelet dirilt.', reward: { coin: 20, xp: 15 } },
+  { title: 'Vızıltılı Bela', kind: 'kill', type: 'bee', n: 5, text: 'Kovanlar vadinin doğusunu sardı. Arıları temizle, iskeletlerin de sana yardım etsin.', reward: { coin: 30, potion: 2, xp: 30 } },
+  { title: 'İlk Taş', kind: 'build', b: 'altar', n: 1, text: "Bu üs bir zamanlar ustamındı. Ruh Sunağı'nı yeniden kur; ölüler sana daha sadık olur. Kemik, maden ve bir Ruh Taşı gerekir.", reward: { coin: 40, stone: 1, xp: 40 } },
+  { title: 'Gölet Muhafızları', kind: 'kill', type: 'crab', n: 4, text: 'Batıdaki gölette yengeçler azgınlaştı. Kabuklarını kır.', reward: { coin: 40, bone: 4, xp: 45 } },
+  { title: 'Vahşi Orman', kind: 'kill', type: 'hog', n: 6, text: 'Yaban domuzları kampa saldırıyor. Onları durdur ve bana kemiklerini getir.', reward: { coin: 60, ore: 3, xp: 70 } },
+  { title: 'Mezarın Kapısı', kind: 'map', map: 'mezar', text: "Kuzeydeki geçit Lanetli Mezarlık'a açılır. 3. seviyeye ulaştıysan geçitten geç; orada ustamın düşmanları bekliyor.", reward: { coin: 50, potion: 2, xp: 60 } },
+  { title: 'Kemik Yığını', kind: 'kill', type: 'skeleton', n: 8, text: 'Mezarlıktaki iskeletler başka bir efendiye hizmet ediyor. Onları parçala.', reward: { coin: 90, stone: 2, xp: 120 } },
+  { title: 'Bahçıvan', kind: 'build', b: 'garden', n: 1, text: "Mezar Bahçesi'ni kur. Toprak ne kadar kutsalsa iskeletlerin o kadar uzun yaşar.", reward: { coin: 60, bone: 6, xp: 90 } },
+  { title: 'Çürüyen Lejyon', kind: 'kill', type: 'zombie', n: 6, text: 'Zombiler mezarlığın iki yanını tuttu. Yavaşlar ama dayanıklılar.', reward: { coin: 120, ore: 4, xp: 160 } },
+  { title: 'Fısıltılar', kind: 'kill', type: 'ghost', n: 4, text: 'Mezarlığın kalbinde hayaletler dolaşıyor. Onların ruhlarını dağıt.', reward: { coin: 150, stone: 2, xp: 200 } },
+  { title: 'Karanlık Kule', kind: 'build', b: 'tower', n: 2, text: 'Kuleyi yükselt. Gücün arttıkça vadinin üstünde yükselmeli.', reward: { coin: 120, potion: 3, xp: 180 } },
+  { title: 'Kızıl Orman', kind: 'map', map: 'kizil', text: "Mezarlığın kuzeyindeki geçit Kızıl Orman'a çıkar (Sv.6). Orklar ve vampirler orada.", reward: { coin: 100, xp: 150 } },
+  { title: 'Ork Kampları', kind: 'kill', type: 'orc', n: 8, text: 'Orklar ormanı yağmalıyor. Kamplarını dağıt.', reward: { coin: 200, ore: 6, xp: 300 } },
+  { title: 'Avcının Avı', kind: 'kill', type: 'tiger', n: 5, text: 'Kaplanlar ormanın güneyini sardı. Dikkat et, hızlılar.', reward: { coin: 240, stone: 3, xp: 360 } },
+  { title: 'Kan Lordları', kind: 'kill', type: 'vampire', n: 3, text: 'Ustamı öldürenler kriptin vampirleri. İntikamımı al, nekromant.', reward: { coin: 400, stone: 4, xp: 500 } },
+];
+
 /* ======================= KARAKTER ======================= */
 // Tek karakter: Nekromant. Uzaktan ruh büyüsü atar (alan hasarı), yerden iskelet asker diriltir.
 export const CLASSES = {
   necro: {
     name: 'Nekromant', icon: '☠', kind: 'orb', hp: 120, dmg: [15, 21], range: 12, cd: 0.75, projSpeed: 19, aoe: 2.2,
-    desc: 'Ölülerin efendisi. Ruh büyüsüyle uzaktan saldırır, yerden iskelet askerler diriltir ve yaraladığı yaratıkların ruhunu Ruh Taşı ile kendine bağlar.',
+    desc: 'Ölülerin efendisi. Ruh büyüsüyle uzaktan saldırır, yerden iskelet askerler diriltir; güçlendikçe karanlık sanatların yeni sırlarını öğrenir.',
     model: 'k/graveyard/character-vampire.glb', weapon: 'staff_bone', armor: 'robe_novice',
   },
 };
@@ -140,7 +293,7 @@ export const SUMMON = {
 
 /* ======================= EKİPMAN ======================= */
 // slot: weapon | armor | accessory · lvl: gereken seviye
-// atk: eklenen hasar · hp: eklenen can · def: gelen hasardan düşülen · crit: kritik şansı · cap: yakalama şansı bonusu
+// atk: eklenen hasar · hp: eklenen can · def: gelen hasardan düşülen · crit: kritik şansı · cdr: yetenek bekleme süresi azaltma
 // summon: aynı anda diriltilebilecek ek iskelet · staff: büyü rengi · robe: cübbe renk şeması (necro.js)
 export const GEAR = {
   staff_bone:   { name: 'Kemik Asa',      slot: 'weapon', lvl: 1, atk: 0,  staff: 0x6dff9a, price: 10 },
@@ -151,7 +304,7 @@ export const GEAR = {
   robe_shadow:  { name: 'Gölge Cübbesi',  slot: 'armor', lvl: 4, hp: 45, def: 3, robe: 'shadow', price: 70 },
   robe_blood:   { name: 'Kan Cübbesi',    slot: 'armor', lvl: 7, hp: 80, def: 5, robe: 'blood', price: 160 },
   ring_silver:  { name: 'Şans Yıldızı',   slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'k/platformer/star.glb', tint: 0xdfe8f0, price: 35 },
-  necklace_soul:{ name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cap: 0.12, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
+  necklace_soul:{ name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cdr: 0.15, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
   amulet_bone:  { name: 'Kemik Muska',    slot: 'accessory', lvl: 4, hp: 10, summon: 1, model: 'k/food/fish-bones.glb', tint: 0xfff4d6, price: 80 },
 };
 export const SLOT_NAMES = { weapon: 'Silah', armor: 'Cübbe', accessory: 'Takı' };

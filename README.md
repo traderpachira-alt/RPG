@@ -3,31 +3,44 @@
 Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** ve **iki başparmakla** oynanan RPG prototipi.
 
 ## Oynanış
-- Tek karakter: **Nekromant** (kapüşonlu, parlayan gözlü, kafatası asalı ölü çağırıcı).
-  - **Ruh Büyüsü** (⚔): asanın ucundan güdümlü ruh küresi atar, çarptığı yerde alan hasarı verir (12 m).
-  - **Ölü Dirilt** (☠): yerde mezar çemberi açar, topraktan **iskelet asker** yükselir. İskeletler 45 sn yaşar, hedefine saldırır, seni takip eder. Aynı anda en fazla 2 (seviyeyle 5'e kadar çıkar); sınırdayken yeni dirilen en eskisinin yerini alır. Sv.5'ten itibaren tek seferde 2 iskelet.
-  - **Ruh Bağla** (◈): yaralı yaratığın ruhunu Ruh Taşı ile kalıcı dost yapar.
-- Haritada **spawn bölgeleri** var (yerdeki halkalar). Yaratıklar bölgelerinde dolaşıp bekler; sen ya da dostun bölgeye girince **bütün grup saldırır** (Metin2 tarzı). Bölgeden uzaklaşırsan geri dönüp iyileşirler. Ölen/yakalanan yaratıklar bir süre sonra yeniden doğar.
-- Yerde ve yaratıklardan düşen **eşyalar** üzerinden geçince otomatik toplanır: Altın, Can İksiri, **Ruh Taşı**, Kemik, Maden.
-- **Yakalama:** Yaratığın canı **%30 altına** düşünce yakalanabilir olur (can barı mavi parlar, ◈ tuşu yanar). Her deneme **1 Ruh Taşı** harcar. Başarı şansı eşikte %25, can sıfıra yaklaştıkça %90'a çıkar. Başarısız olursa taş kırılır.
-- Yakalanan yaratık **dost** olur (yeşil halka): seni takip eder, senin hedefine ve sana saldıranlara saldırır, savaş dışında iyileşir. En fazla 3 dost.
-- Öldürmeler XP verir, seviye atlayınca can ve hasar artar.
-- **Dost komutları:** ⚔ Saldır (dostlar hedefine kilitlenir) · ↩ Geri gel (her şeyi bırakıp yanına döner, 4 sn düşmanları yok sayar).
-- **Ekipman:** Asa / Cübbe / Takı slotları. Yaratıklardan ekipman düşer (mor ışık), seviye şartı vardır. Asalar büyü rengini değiştirir (Kemik, Ruh, Mezar, Lich). Cübbeler karakterin renklerini değiştirir (Çırak: mor, Gölge: turkuaz, Kan: kırmızı-altın). Kemik Muska iskelet sınırını artırır.
-- **Güçlendirme:** +0'dan +9'a kadar. Altın + Kemik + Maden harcar, başarı şansı %100'den %30'a düşer. Başarısızlıkta eşya korunur, malzeme gider. İşine yaramayan ekipmanı altına satabilirsin.
+- Tek karakter: **Nekromant**. Uzaktan ruh büyüsü atar, yerden iskelet diriltir. Seviye atladıkça yeni yetenekler açılır:
+  | Yetenek | Seviye | Etki |
+  |---|---|---|
+  | ⚔ Ruh Büyüsü | 1 | Güdümlü ruh küresi, çarptığı yerde alan hasarı (12 m) |
+  | ☠ Ölü Dirilt | 1 | Topraktan iskelet asker; aynı anda 2→5, Sv.5'ten itibaren tek seferde 2 |
+  | ⛨ Kemik Kalkanı | 2 | Etrafında dönen kemikler 10 sn boyunca hasar emer |
+  | ✸ Ruh Patlaması | 4 | Çevredeki tüm düşmanlara hasar + geri itme |
+  | ❦ Hayat Emme | 6 | Hedefin canını ışınla emer, hasarın %60'ı kadar iyileştirir |
+  | ♜ Kemik Devi | 8 | 30 sn yaşayan dev iskelet savaşçı (sınırdan sayılmaz) |
+- Dost yakalama yok: ordun yalnızca diriltilen iskeletlerdir. **Saldır / Geri** komutlarıyla yönetilir.
+- **Haritalar** (geçitlerden geçilir, geçidin yanında 🌀 tuşu çıkar):
+  - **Başlangıç Vadisi** — üs, Yaşlı Bekçi; Arı, Yengeç, Yaban Domuzu
+  - **Lanetli Mezarlık** (Sv.3) — mor sisli gece; İskelet, Zombi, Hayalet
+  - **Kızıl Orman** (Sv.6) — sonbahar; Ork kampları, Kaplan, Vampir kripti
+- **Üs (base):** Vadinin ortasındaki çitli kamp. Binaya yaklaşınca ⚒ tuşuyla üs paneli açılır. Her bina 3 seviye, bedeli Altın + Kemik + Maden + **Ruh Taşı** (+ seviye şartı). Her seviyede bina görsel olarak büyür.
+  - **Nekromant Kulesi:** Can +20, büyü hasarı +%5 (seviye başına)
+  - **Ruh Sunağı:** İskelet hasar/can +%15; Sv.3'te iskelet sınırı +1
+  - **Mezar Bahçesi:** İskelet ömrü +10 sn, Dirilt bekleme -1 sn
+  - **Kemik Demircisi:** Ekipman güçlendirme şansı +%5
+- **Yaşlı Bekçi (görev NPC'si):** Başının üstünde `!` (yeni görev) / `?` (teslim) işareti. 15 görevlik zincir: avlar, inşa, harita keşfi. Ödüller: TP, altın, iksir, malzeme.
+- **Kayıt:** İlerleme tarayıcıda (localStorage) otomatik saklanır. Başlangıçta **Devam Et / Yeni Oyun**.
+- Metin2 tarzı **spawn bölgeleri**: bölgeye giren olunca bütün grup saldırır, uzaklaşınca geri dönüp iyileşirler.
+- **Ekipman + güçlendirme (+0…+9):** Asa / Cübbe / Takı. Ruh Mücevheri yetenek bekleme sürelerini %15 kısaltır, Kemik Muska iskelet sınırını artırır.
 
 ## Kontroller
+Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altında, büyük saldırı tuşunun çevresinde iki halkada.
 | | Mobil (yatay) | PC |
 |---|---|---|
-| Hareket | Sol başparmak: ekranın sol yarısında dokunduğun yerde joystick | WASD / ok tuşları |
-| Kamera | Sağ başparmak: ekranın sağ yarısında sürükle | Fare ile sürükle |
-| Saldırı | ⚔ (basılı tut = sürekli; hedef uzaktaysa otomatik yürür) | Space / sol tık |
-| Atılma (hasar almaz) | ⤼ | Shift |
-| Ölü Dirilt | ☠ (yeşil tuş) | R / F |
-| Ruh Bağla (yakala) | ◈ | E |
+| Hareket | Sol yarıda dokunduğun yerde joystick | WASD / ok tuşları |
+| Kamera (15 m) | Sağ yarıda sürükle | Fare ile sürükle |
+| Saldırı | ⚔ (basılı tut = sürekli) | Space / sol tık |
+| Atılma | ⤼ | Shift |
+| Ölü Dirilt | ☠ | R / F |
+| Yetenekler | ⛨ ✸ ❦ ♜ | 1 / 2 / 3 / 4 |
 | İksir | ✚ | Q |
-| Envanter / ekipman | 🎒 | I / B / Tab |
-| Dost: Saldır / Geri gel | Sol ortadaki yeşil tuşlar | 1 / 2 |
+| İskelet: Saldır / Geri | ⚑ / ↩ | Z / X |
+| Konuş / üs / geçit | Beliren mor tuş | E |
+| Envanter | 🎒 (sağ üst) | I / B / Tab |
 
 ## Tarayıcıda oyna
 **https://traderpachira-alt.github.io/RPG/** — her push'ta GitHub Actions ile otomatik yayınlanır (`.github/workflows/pages.yml`).
@@ -40,12 +53,15 @@ npm run build    # dist/ klasörüne statik çıktı (herhangi bir statik sunucu
 ```
 
 ## Kod yapısı
-- `src/config.js` — yaratık türleri, bölgeler, eşyalar, denge ayarları (oyunu buradan ayarla)
+- `src/config.js` — yaratıklar, haritalar (MAPS), yetenekler, binalar, görevler, eşyalar, denge ayarları
 - `src/entities.js` — Oyuncu, Yaratık (düşman/dost yapay zekâsı), yerdeki eşya
-- `src/main.js` — oyun döngüsü, savaş, ganimet, yakalama, kamera
+- `src/main.js` — oyun döngüsü, savaş, ganimet, harita geçişi, kayıt, kamera
+- `src/skills.js` — seviyeyle açılan yetenekler
+- `src/base.js` — üs binaları, seviyeleri, panel
+- `src/quests.js` — Yaşlı Bekçi, diyalog ve görev zinciri
 - `src/input.js` — sanal joystick, kamera sürükleme, tuşlar, klavye
 - `src/ui.js` — HUD, can barları, hasar yazıları, mini harita, envanter paneli
-- `src/world.js` — zemin, ışık, ağaçlar/kayalar, çarpışma
+- `src/world.js` — harita tanımından zemin, gök, ışık, doğa, bölge süsleri, geçitler, çarpışma
 - `src/assets.js` — GLB yükleme, ölçek normalizasyonu, ikon üretimi
 
 Modeller: Kenney (CC0) — bkz. [CREDITS.md](CREDITS.md)

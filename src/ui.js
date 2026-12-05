@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, ZONES, MONSTERS, CAPTURE, PLAYER, WORLD_SIZE, GEAR, CLASSES, SLOT_NAMES, UPGRADE, SUMMON } from './config.js';
+import { PLAYER, SLOT_NAMES, UPGRADE, SKILLS, BUILDINGS } from './config.js';
 import { INV_SLOTS, itemDef, isGear } from './inventory.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,6 @@ export class UI {
     this.bars = new Map(); // entity -> element
     this.sel = null; // {where:'inv', i} | {where:'eq', slot}
     this.mm = $('minimap').getContext('2d');
-    this.allyKey = '';
     $('invClose').addEventListener('click', () => this.toggleInventory(false));
   }
 
@@ -73,9 +72,21 @@ export class UI {
         el._bar.className = 'bar ' + (ally ? 'ally-hp' : 'hp enemy');
       }
       el._lbl.textContent = m.displayName;
-      el.classList.toggle('capturable', !ally && m.hpRatio <= CAPTURE.threshold);
     }
     for (const [m, el] of this.bars) if (!seen.has(m)) { el.remove(); this.bars.delete(m); }
+  }
+
+  setMap(map) { $('mapName').textContent = '⌖ ' + map.name; this.mapSize = map.size; }
+
+  /** Kilitli / açık yetenek tuşları */
+  refreshSkills(initial = false, fresh = null) {
+    const lvl = this.game.player.level;
+    for (const [id, s] of Object.entries(SKILLS)) {
+      const el = $('btn' + id[0].toUpperCase() + id.slice(1));
+      if (!el) continue;
+      el.classList.toggle('locked', lvl < s.lvl);
+      if (fresh === id) { el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
+    }
   }
 
   updateHud(game) {
@@ -85,78 +96,80 @@ export class UI {
     $('plXp').style.width = (p.xp / p.xpNext * 100) + '%';
     $('plLevel').textContent = 'Sv.' + p.level;
     $('plName').textContent = p.cls.name;
-    $('allyCmds').classList.toggle('hidden', game.followers().length === 0);
+    const sh = game.skills.shield;
+    $('shieldBar').classList.toggle('hidden', !sh);
+    if (sh) $('shieldBar').firstElementChild.style.width = (sh.hp / sh.max * 100) + '%';
+    const hasF = game.followers().length > 0;
+    $('btnAllyAttack').classList.toggle('disabled', !hasF);
+    $('btnAllyRecall').classList.toggle('disabled', !hasF);
     $('summonCount').textContent = `${game.minions.length}/${game.summonLimit()}`;
     $('goldTxt').textContent = inv.gold;
-    $('stoneCount').textContent = inv.count('stone');
     $('potionCount').textContent = inv.count('potion');
+    if (this.lastLvl !== p.level) { this.lastLvl = p.level; this.refreshSkills(); }
 
-    // Hedef çerçevesi + yakalama bilgisi
+    // Hedef çerçevesi
     const t = p.target;
     const tf = $('targetFrame');
     if (t && !t.dead && t.team === 'enemy') {
       tf.classList.remove('hidden');
       $('tgName').textContent = t.displayName;
       $('tgHp').style.width = (t.hpRatio * 100) + '%';
-      const ch = game.captureChance(t);
-      $('tgCapture').textContent = t.hpRatio <= CAPTURE.threshold
-        ? `Yakalanabilir! Şans %${Math.round(ch * 100)}`
-        : `Yakalamak için canı %${CAPTURE.threshold * 100} altına düşür`;
     } else tf.classList.add('hidden');
 
-    const capBtn = $('btnCapture');
-    const canCap = game.capturableTarget() && inv.count('stone') > 0;
-    capBtn.classList.toggle('ready', !!canCap);
-    capBtn.classList.toggle('disabled', !canCap);
+    // Etkileşim tuşu
+    const it = game.interactTarget, ib = $('btnInteract');
+    ib.classList.toggle('hidden', !it);
+    if (it && ib.textContent !== it.label) ib.textContent = it.label;
 
     // Bekleme süresi göstergeleri
     const cd = (id, rem, total) => {
       const el = $(id).querySelector('.cd');
-      el.style.transform = `scaleY(${Math.max(0, rem / total)})`;
+      el.style.transform = `scaleY(${Math.max(0, Math.min(1, rem / total))})`;
     };
     cd('btnRoll', p.rollCd, PLAYER.rollCd);
     cd('btnPotion', p.potionCd, PLAYER.potionCd);
-    cd('btnCapture', p.captureCd, PLAYER.captureCd);
-    cd('btnSummon', p.summonCd, SUMMON.cd);
-
-    // Dost listesi
-    const key = game.allies.map((a) => a.type + a.level).join(',');
-    const box = $('allies');
-    if (key !== this.allyKey) {
-      this.allyKey = key;
-      box.innerHTML = game.allies.map((a) => `<div class="ally"><img src="${this.portraits[a.type]}"><div><div>${a.def.name}</div></div><div class="bar ally-hp"><div></div></div></div>`).join('');
+    cd('btnSummon', p.summonCd, game.summonCd());
+    for (const id of ['shield', 'nova', 'drain', 'giant']) {
+      const [rem, tot] = game.skills.cdInfo(id);
+      cd('btn' + id[0].toUpperCase() + id.slice(1), rem, tot);
     }
-    game.allies.forEach((a, i) => {
-      const f = box.children[i]?.querySelector('.bar > div');
-      if (f) f.style.width = (a.hpRatio * 100) + '%';
-    });
 
-    $('quest').innerHTML = game.questText();
+    $('quest').innerHTML = game.quests.hudText();
   }
 
   drawMinimap(game) {
     const ctx = this.mm, W = 140, R = W / 2;
     const p = game.player.pos;
+    const map = game.world.map;
     const scale = R / 45; // 45 m yarıçap görünür
     ctx.clearRect(0, 0, W, W);
     ctx.save();
     ctx.beginPath(); ctx.arc(R, R, R, 0, Math.PI * 2); ctx.clip();
-    ctx.fillStyle = 'rgba(30,50,25,.75)'; ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = 'rgba(30,40,25,.75)'; ctx.fillRect(0, 0, W, W);
     // Kamera yönüne göre döndür (yukarı = kameranın baktığı yön)
     ctx.translate(R, R);
     ctx.rotate(game.camYaw);
     const P = (x, z) => [(x - p.x) * scale, (z - p.z) * scale];
     // sınır
-    const h = WORLD_SIZE / 2;
-    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 2;
-    const [bx, by] = P(-h, -h); ctx.strokeRect(bx, by, WORLD_SIZE * scale, WORLD_SIZE * scale);
-    for (const z of ZONES) {
+    const h = map.size / 2;
+    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 2;
+    const [bx, by] = P(-h, -h); ctx.strokeRect(bx, by, map.size * scale, map.size * scale);
+    for (const z of map.zones) {
       const [x, y] = P(z.x, z.z);
       ctx.fillStyle = 'rgba(200,80,60,.25)';
       ctx.beginPath(); ctx.arc(x, y, z.r * scale, 0, Math.PI * 2); ctx.fill();
     }
-    const [cx, cy] = P(0, 0);
-    ctx.fillStyle = '#e6c27a'; ctx.fillRect(cx - 3, cy - 3, 6, 6);
+    // üs / karakol
+    const [hx, hy] = P(map.hub.x, map.hub.z);
+    ctx.strokeStyle = 'rgba(217,195,255,.7)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(hx, hy, (map.base ? 17 : 6) * scale, 0, Math.PI * 2); ctx.stroke();
+    if (map.base) for (const b of Object.values(BUILDINGS)) { const [x, y] = P(b.x, b.z); ctx.fillStyle = '#b69cff'; ctx.fillRect(x - 2, y - 2, 4, 4); }
+    for (const pt of map.portals) {
+      const [x, y] = P(pt.x, pt.z);
+      ctx.fillStyle = '#' + pt.color.toString(16).padStart(6, '0');
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    }
     for (const pk of game.pickups) {
       const [x, y] = P(pk.pos.x, pk.pos.z);
       ctx.fillStyle = pk.id === 'stone' ? '#6fd8ff' : '#ffe28a';
@@ -167,6 +180,15 @@ export class UI {
       const [x, y] = P(m.pos.x, m.pos.z);
       ctx.fillStyle = m.team === 'ally' ? '#5fff8a' : (m.state === 'chase' ? '#ff4a3a' : '#c8564a');
       ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // Görev veren NPC
+    if (game.quests.npc && game.quests.npc.sym) {
+      const n = game.quests.npc.root.position, [x, y] = P(n.x, n.z);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-game.camYaw);
+      ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(game.quests.npc.sym, 0, 0);
+      ctx.fillStyle = '#ffd23a'; ctx.fillText(game.quests.npc.sym, 0, 0);
+      ctx.restore();
     }
     ctx.restore();
     // oyuncu oku
@@ -208,7 +230,7 @@ export class UI {
     }).join('');
     const [d0, d1] = p.dmgRange;
     $('statBox').innerHTML = `<b>${p.cls.name}</b> Sv.${p.level}<br>Hasar: <b>${d0}-${d1}</b><br>Can: <b>${p.maxHp}</b> · Savunma: <b>${Math.floor(p.def)}</b><br>Kritik: <b>%${Math.round(p.crit * 100)}</b>` +
-      (p.capBonus ? `<br>Yakalama: <b>+%${Math.round(p.capBonus * 100)}</b>` : '') + `<br>Dostlar: <b>${game.allies.length}/${PLAYER.maxAllies}</b> · İskelet: <b>${game.minions.length}/${game.summonLimit()}</b>`;
+      (p.cdr ? `<br>Bekleme: <b>-%${Math.round(p.cdr * 100)}</b>` : '') + `<br>İskelet: <b>${game.minions.length}/${game.summonLimit()}</b>`;
     $('equipSlots').querySelectorAll('.eqSlot').forEach((el) => el.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); this.sel = { where: 'eq', slot: el.dataset.slot }; this.renderInventory(game);
     }));
@@ -241,7 +263,7 @@ export class UI {
     if (def.hp || (def.slot !== 'weapon' && plus)) lines.push(`Can +${(def.hp || 0) + (def.slot !== 'weapon' ? plus * UPGRADE.hp : 0)}`);
     if (def.def) lines.push(`Savunma +${Math.floor(def.def + plus * UPGRADE.def)}`);
     if (def.crit) lines.push(`Kritik +%${Math.round(def.crit * 100)}`);
-    if (def.cap) lines.push(`Yakalama şansı +%${Math.round(def.cap * 100)}`);
+    if (def.cdr) lines.push(`Yetenek bekleme -%${Math.round(def.cdr * 100)}`);
     if (def.summon) lines.push(`İskelet sınırı +${def.summon}`);
     const req = `Sv.${def.lvl}`;
     const err = game.canEquip(it.id);

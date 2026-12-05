@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
-import { ITEMS, MONSTERS, ZONES, NATURE, PLAYER, CAPTURE, CLASSES, GEAR, UPGRADE, SUMMON } from './config.js';
+import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPC, BUILDINGS } from './config.js';
 import { makeStaff, setRobe } from './necro.js';
 import { World, WORLD_MODELS, rng } from './world.js';
 
@@ -25,6 +25,15 @@ import { Player, Monster, Pickup, dist2D } from './entities.js';
 import { Inventory, itemDef, isGear } from './inventory.js';
 import { Input } from './input.js';
 import { UI } from './ui.js';
+import { Base } from './base.js';
+import { Quests } from './quests.js';
+import { Skills } from './skills.js';
+import { INV_SLOTS } from './inventory.js';
+
+const SAVE_KEY = 'ruhavcisi.save.v1';
+export function readSave() {
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 ? d : null; } catch { return null; }
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,16 +50,17 @@ class Game {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
-    this.camYaw = Math.PI * 0.85; this.camPitch = 0.55; this.camDist = 12;
+    this.camYaw = Math.PI; this.camPitch = 0.55; this.camDist = 15;
     this.camPos = new THREE.Vector3();
 
     this.monsters = []; // düşman + dost
-    this.allies = [];
     this.minions = []; // diriltilen iskeletler
+    this.giants = [];  // Kemik Devi
     this.pickups = [];
-    this.zoneState = ZONES.map((z) => ({ ...z, members: [], timers: [] }));
-    this.captured = 0;
+    this.projectiles = [];
+    this.zoneState = [];
     this.kills = 0;
+    this.mapId = null;
 
     addEventListener('resize', () => this.resize());
     // iOS döndürmede boyutu geç bildirebiliyor: birkaç kez tekrar ölç
@@ -68,28 +78,27 @@ class Game {
     Object.values(ITEMS).forEach((i) => paths.add(i.model));
     Object.values(GEAR).forEach((g) => g.model && paths.add(g.model));
     paths.add('k/tower-defense/detail-crystal.glb');
+    paths.add(NPC.model);
     Object.values(MONSTERS).forEach((m) => m.weapon && paths.add(m.weapon));
-    NATURE.forEach((n) => paths.add(n.model));
+    Object.values(MAPS).forEach((mp) => mp.nature.forEach((n) => paths.add(n.model)));
     await loadAll([...paths], (p) => {
       $('loadFill').style.width = (p * 100) + '%';
       $('loadTxt').textContent = `Modeller yükleniyor… %${Math.round(p * 100)}`;
     });
-    $('loadTxt').textContent = 'Dünya oluşturuluyor…';
+    $('loadTxt').textContent = 'Hazırlanıyor…';
     await new Promise((r) => setTimeout(r, 30));
 
     this.icons = makeIcons({ ...ITEMS, ...GEAR }, (id) => gearModel(id, 1));
     this.portraits = makePortraits(MONSTERS);
-    this.world = new World(this.scene);
     this.input = new Input();
     this.ui = new UI(this.camera, this.icons, this.portraits);
     this.ui.game = this;
     this.inventory = new Inventory();
-    this.inventory.onChange = () => this.ui.renderInventory(this);
+    this.inventory.onChange = () => { this.ui.renderInventory(this); if (this.ui.baseOpen) this.base.renderPanel(this, this.ui.baseFocus); };
+    this.base = new Base();
+    this.quests = new Quests(this);
+    this.skills = new Skills(this);
 
-    for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
-    this.scatterLoot();
-
-    this.projectiles = [];
     $('loadTxt').classList.add('hidden');
     document.querySelector('.loadbar').classList.add('hidden');
     // Oyuncu karakteri önceden kurulur; başlangıç ekranında portresi gösterilir
@@ -132,20 +141,174 @@ class Game {
     return url;
   }
 
-  start() {
+  /** save: kayıtlı oyun ya da null (yeni oyun) */
+  start(save = null) {
     this.scene.add(this.player.root);
-    const cls = CLASSES.necro;
-    // Başlangıç eşyaları
-    this.inventory.add('potion', 3);
-    this.inventory.add('stone', 3);
-    this.updateCamera(0, true);
+    if (save) this.loadSave(save);
+    else {
+      localStorage.removeItem(SAVE_KEY);
+      this.inventory.add('potion', 3);
+      this.inventory.add('stone', 1);
+      this.inventory.add('bone', 2);
+    }
+    this.applyBase();
+    this.player.hp = this.player.maxHp;
+    this.started = true;
+    this.enterMap(save?.map && MAPS[save.map] ? save.map : 'vadi');
     $('loading').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('btnFull').addEventListener('click', () => this.fullscreen());
-    this.ui.log(`${cls.name} uyandı. ☠ ile ölüleri dirilt, yaralı yaratıkların ruhunu ◈ ile bağla.`, 'loot');
+    $('baseClose').addEventListener('click', () => this.closeBase());
+    this.ui.refreshSkills(true);
+    this.ui.log(save ? 'Hoş geldin, nekromant. Kaldığın yerden devam.' : 'Nekromant uyandı. Kamp ateşinin yanındaki Yaşlı Bekçi ile konuş.', 'loot');
     this.clock = new THREE.Clock();
+    this.saveTimer = 20;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+    addEventListener('pagehide', () => this.save());
     this.renderer.setAnimationLoop(() => this.frame());
   }
+
+  /* ---------------- Kayıt ---------------- */
+  save() {
+    if (!this.started) return;
+    const p = this.player;
+    const data = {
+      v: 1, map: this.mapId, lvl: p.level, xp: p.xp, equip: p.equip,
+      inv: { slots: this.inventory.slots, gold: this.inventory.gold },
+      base: this.base.levels, quest: this.quests.serialize(), kills: this.kills, t: Date.now(),
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* depolama kapalı olabilir */ }
+  }
+
+  loadSave(d) {
+    const p = this.player;
+    p.level = Math.max(1, d.lvl | 0); p.xp = d.xp || 0;
+    const ok = (it) => it && (GEAR[it.id] || ITEMS[it.id]);
+    for (const slot of ['weapon', 'armor', 'accessory']) p.equip[slot] = ok(d.equip?.[slot]) ? d.equip[slot] : null;
+    if (!p.equip.weapon) p.equip.weapon = { id: CLASSES.necro.weapon, plus: 0 };
+    const slots = (d.inv?.slots || []).slice(0, INV_SLOTS).map((s) => (ok(s) ? s : null));
+    while (slots.length < INV_SLOTS) slots.push(null);
+    this.inventory.slots = slots;
+    this.inventory.gold = d.inv?.gold || 0;
+    for (const k of Object.keys(this.base.levels)) this.base.levels[k] = Math.min(3, d.base?.[k] | 0);
+    this.quests.load(d.quest);
+    this.kills = d.kills || 0;
+    p.recalc();
+    p.refreshVisuals();
+  }
+
+  /** Üs bonuslarını oyuncuya uygula */
+  applyBase() {
+    const p = this.player;
+    p.baseHp = this.base.hpBonus;
+    p.spellMul = this.base.spellMul;
+    p.recalc();
+  }
+
+  onBaseChanged() {
+    this.applyBase();
+    this.quests.check();
+    this.save();
+  }
+
+  onSkillUnlock(id) {
+    const s = SKILLS[id];
+    this.ui.log(`Yeni yetenek: ${s.icon} ${s.name}! (${s.key})`, 'good');
+    this.ui.refreshSkills(false, id);
+  }
+
+  /* ---------------- Haritalar ---------------- */
+  respawnPoint() {
+    const sp = this.world.map.spawn;
+    return new THREE.Vector3(sp.x, 0, sp.z);
+  }
+
+  /** Haritayı kurar. arrive: hedef haritadaki geçit indeksi (yoksa başlangıç noktası) */
+  enterMap(id, arrive = null) {
+    const map = MAPS[id];
+    for (const m of this.monsters) if (!m.def.summon || m.dead) this.scene.remove(m.root);
+    this.monsters = this.monsters.filter((m) => m.def.summon && !m.dead);
+    for (const pk of this.pickups) this.scene.remove(pk.root);
+    this.pickups = [];
+    for (const pr of this.projectiles) this.scene.remove(pr.obj);
+    this.projectiles = [];
+    this.skills.reset();
+    this.closeBase(); this.quests.close();
+    if (this.world) this.world.dispose();
+    this.mapId = id;
+    this.world = new World(this.scene, map);
+    this.quests.npc = null;
+    if (map.base) { this.base.build(this.world); this.quests.spawnNpc(this.world, map.npc); } else this.base.world = null;
+    this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
+    for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
+    this.scatterLoot(map);
+    // Oyuncunun konumu
+    const p = this.player;
+    if (arrive != null && this.world.portals[arrive]) {
+      const pt = this.world.portals[arrive];
+      p.pos.copy(pt.exit);
+      p.root.rotation.y = Math.atan2(pt.fwd.x, pt.fwd.z);
+    } else {
+      p.pos.copy(this.respawnPoint());
+      p.root.rotation.y = Math.PI;
+    }
+    // geçitten çıkışta kamera çapraz arkada (geçit görüşü kapatmasın)
+    this.camYaw = p.root.rotation.y + Math.PI + (arrive != null ? 1.3 : 0);
+    p.target = null; p.autoMove = null;
+    for (const a of this.followers()) {
+      a.pos.set(p.pos.x + (Math.random() - 0.5) * 3, 0, p.pos.z + (Math.random() - 0.5) * 3);
+      a.target = null; a.forced = null;
+    }
+    this.quests.onMap(id);
+    this.camCur = this.camDist;
+    this.updateCamera(0, true);
+    this.ui.setMap(map);
+    this.save();
+  }
+
+  travel(portal) {
+    const p = this.player;
+    if (p.level < portal.req) { this.ui.log(`${MAPS[portal.to].name} için Sv.${portal.req} gerekli`, 'bad'); return; }
+    if (this.traveling) return;
+    this.traveling = true;
+    $('fade').classList.add('on');
+    setTimeout(() => {
+      this.enterMap(portal.to, portal.arrive);
+      this.ui.log(`${MAPS[portal.to].name}`, 'loot');
+      setTimeout(() => { $('fade').classList.remove('on'); this.traveling = false; }, 120);
+    }, 380);
+  }
+
+  /* ---------------- Etkileşim (NPC / bina / geçit) ---------------- */
+  findInteract() {
+    const pos = this.player.pos;
+    if (this.player.dead) return null;
+    if (this.quests.near(pos)) {
+      const st = this.quests.status;
+      return { kind: 'npc', label: st === 'ready' ? '✓ Görevi teslim et' : st === 'avail' ? '❗ Konuş' : '💬 Konuş' };
+    }
+    const b = this.world.map.base ? this.base.nearest(pos) : null;
+    if (b) return { kind: 'build', key: b, label: `⚒ ${BUILDINGS[b].name}` };
+    for (const pt of this.world.portals) {
+      if (Math.hypot(pos.x - pt.x, pos.z - pt.z) < 6.2) return { kind: 'portal', pt, label: `🌀 ${MAPS[pt.to].name}${this.player.level < pt.req ? ` (Sv.${pt.req})` : ''}` };
+    }
+    return null;
+  }
+
+  interact() {
+    const it = this.interactTarget;
+    if (!it) return;
+    if (it.kind === 'npc') this.quests.open();
+    else if (it.kind === 'build') this.openBase(it.key);
+    else if (it.kind === 'portal') this.travel(it.pt);
+  }
+
+  openBase(focus) {
+    this.ui.baseOpen = true; this.ui.baseFocus = focus;
+    $('basePanel').classList.remove('hidden');
+    this.base.renderPanel(this, focus);
+  }
+  closeBase() { this.ui.baseOpen = false; $('basePanel').classList.add('hidden'); }
 
   fullscreen() {
     const el = document.documentElement;
@@ -177,22 +340,20 @@ class Game {
     return m;
   }
 
-  scatterLoot() {
-    const r = rng(99);
-    // Haritaya dağılmış eşyalar (Ruh Taşı, iksir, maden)
-    const table = [['stone', 10], ['potion', 8], ['ore', 8], ['coin', 14]];
+  scatterLoot(map) {
+    const r = rng(99 + map.seed);
+    // Haritaya dağılmış eşyalar
+    const table = [['stone', 6], ['potion', 6], ['ore', 8], ['bone', 6], ['coin', 12]];
+    const span = map.size * 0.85, hub = map.hub;
     for (const [id, n] of table) {
       for (let i = 0; i < n; i++) {
         let x, z;
-        do { x = (r() - 0.5) * 180; z = (r() - 0.5) * 180; } while (Math.hypot(x, z) < 6);
+        do { x = (r() - 0.5) * span; z = (r() - 0.5) * span; } while (Math.hypot(x - hub.x, z - hub.z) < hub.r + 2);
         const p = { x, z };
         this.world.resolve(p, 0.6);
         this.dropItem(id, id === 'coin' ? 5 + Math.floor(r() * 10) : 1, new THREE.Vector3(p.x, 0, p.z));
       }
     }
-    // kampın yanında birkaç Ruh Taşı (oyunu öğrenmek için)
-    this.dropItem('stone', 1, new THREE.Vector3(3, 0, 3));
-    this.dropItem('potion', 1, new THREE.Vector3(-3, 0, 2));
   }
 
   dropItem(id, qty, pos, plus = 0) {
@@ -345,15 +506,12 @@ class Game {
   onMonsterDeath(m, killer) {
     if (m.def.summon) {
       this.minions = this.minions.filter((a) => a !== m);
-      if (!m.expired) this.ui.log('Bir iskelet askerin parçalandı.', 'bad');
-      return;
-    }
-    if (m.team === 'ally') {
-      this.allies = this.allies.filter((a) => a !== m);
-      this.ui.log(`Dostun ${m.def.name} öldü!`, 'bad');
+      this.giants = this.giants.filter((a) => a !== m);
+      if (!m.expired) this.ui.log(m.def.giant ? 'Kemik Devi yıkıldı!' : 'Bir iskelet askerin parçalandı.', 'bad');
       return;
     }
     this.kills++;
+    this.quests.onKill(m.type);
     this.player.gainXp(m.def.xp, this);
     if (this.player.target === m) this.player.target = null;
     // Ganimet
@@ -383,77 +541,6 @@ class Game {
     if (!zs) return;
     zs.members = zs.members.filter((x) => x !== m);
     zs.timers.push(zs.respawn);
-  }
-
-  captureChance(m) {
-    const r = m.hpRatio;
-    if (r > CAPTURE.threshold) return 0;
-    const t = 1 - r / CAPTURE.threshold; // 0 eşikte, 1 ölüme yakın
-    return Math.min(0.98, CAPTURE.minChance + (CAPTURE.maxChance - CAPTURE.minChance) * t + (this.player.capBonus || 0));
-  }
-
-  capturableTarget() {
-    const p = this.player;
-    const cand = [];
-    if (p.target) cand.push(p.target);
-    for (const m of this.monsters) cand.push(m);
-    for (const m of cand) {
-      if (m && !m.dead && m.team === 'enemy' && m.hpRatio <= CAPTURE.threshold && dist2D(m.pos, p.pos) <= PLAYER.captureRange) return m;
-    }
-    return null;
-  }
-
-  tryCapture() {
-    const p = this.player;
-    if (p.dead || p.captureCd > 0) return;
-    const m = this.capturableTarget();
-    if (!m) {
-      const t = p.target;
-      this.ui.log(t && !t.dead ? `Önce canını %${CAPTURE.threshold * 100} altına düşür.` : 'Yakınında yakalanabilir yaratık yok.', 'bad');
-      return;
-    }
-    if (this.allies.length >= PLAYER.maxAllies) { this.ui.log(`En fazla ${PLAYER.maxAllies} dost taşıyabilirsin.`, 'bad'); return; }
-    if (!this.inventory.remove('stone', 1)) { this.ui.log('Ruh Taşı yok! Haritada ve yaratıklardan bulabilirsin.', 'bad'); return; }
-    p.captureCd = PLAYER.captureCd;
-    const chance = this.captureChance(m);
-    this.captureFx(m.pos, m.def.size);
-    if (Math.random() < chance) {
-      this.zoneLeave(m);
-      m.becomeAlly(this);
-      this.allies.push(m);
-      if (p.target === m) p.target = null;
-      this.captured++;
-      this.ui.log(`${m.def.name} yakalandı! Artık seninle savaşıyor.`, 'good');
-      this.ui.floatText(m.pos, 'YAKALANDI!', 'heal', m.def.size + 0.5);
-      // Bölgedeki diğerleri hâlâ sana saldırıyorsa yeni dosta da saldırabilir
-      for (const e of this.monsters) if (e.target === m && e.team === 'enemy') e.target = p;
-    } else {
-      this.ui.log(`Ruh Taşı kırıldı! (şans %${Math.round(chance * 100)})`, 'bad');
-      this.ui.floatText(m.pos, 'KAÇTI', 'info', m.def.size + 0.5);
-      if (m.team === 'enemy') { m.state = 'chase'; m.target = p; }
-    }
-  }
-
-  zoneLeave(m) {
-    // Yakalanan yaratık bölgeden ayrılır, yerine yenisi doğar
-    this.scheduleRespawn(m);
-    m.zone = null;
-  }
-
-  captureFx(pos, size) {
-    const geo = new THREE.SphereGeometry(size * 0.7, 16, 12);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.6, depthWrite: false });
-    const s = new THREE.Mesh(geo, mat);
-    s.position.copy(pos); s.position.y += size * 0.4;
-    this.scene.add(s);
-    this.world.emit(s.position, { color: 0x9fe8ff, count: 40, speed: 2.5, up: 3, gravity: -2, life: 1.0, size: 0.3, spread: size * 0.6 });
-    const t0 = performance.now();
-    const step = () => {
-      const t = (performance.now() - t0) / 600;
-      s.scale.setScalar(1 + t * 0.8); mat.opacity = 0.6 * (1 - t);
-      if (t < 1) requestAnimationFrame(step); else { this.scene.remove(s); geo.dispose(); mat.dispose(); }
-    };
-    step();
   }
 
   /* ---------------- Ekipman ---------------- */
@@ -499,7 +586,7 @@ class Game {
   upgradeInfo(it) {
     if (it.plus >= UPGRADE.max) return null;
     const plus = it.plus || 0;
-    return { cost: UPGRADE.cost(plus), chance: UPGRADE.chance[plus] };
+    return { cost: UPGRADE.cost(plus), chance: Math.min(1, UPGRADE.chance[plus] + this.base.upgradeBonus) };
   }
 
   upgrade(ref) {
@@ -530,10 +617,11 @@ class Game {
     this.ui.log(`${this.gearName(s)} satıldı: +${price} Altın`, 'loot');
   }
 
-  /** Oyuncuyu takip eden herkes: yakalanan dostlar + diriltilen iskeletler */
-  followers() { return this.minions.length ? this.allies.concat(this.minions) : this.allies; }
+  /** Oyuncuyu takip eden herkes: diriltilen iskeletler + Kemik Devi */
+  followers() { return this.giants.length ? this.minions.concat(this.giants) : this.minions; }
 
-  summonLimit() { return SUMMON.max(this.player.level) + (this.player.summonBonus || 0); }
+  summonLimit() { return SUMMON.max(this.player.level) + (this.player.summonBonus || 0) + this.base.summonExtra; }
+  summonCd() { return Math.max(2, SUMMON.cd - this.base.summonCdCut) * (1 - (this.player.cdr || 0)); }
 
   /* ---------------- Ölü Dirilt ---------------- */
   trySummon() {
@@ -546,9 +634,8 @@ class Game {
       const old = this.minions[0];
       old.expired = true; old.die(this, null);
     }
-    p.summonCd = SUMMON.cd;
+    p.summonCd = this.summonCd();
     p.castSummon();
-    this.summoned = (this.summoned || 0) + 1;
     // Hedef varsa onun yanına, yoksa oyuncunun önüne
     const t = p.target && !p.target.dead && p.target.team === 'enemy' && dist2D(p.target.pos, p.pos) < 12 ? p.target : null;
     const fwd = new THREE.Vector3(Math.sin(p.root.rotation.y), 0, Math.cos(p.root.rotation.y));
@@ -566,21 +653,52 @@ class Game {
   raiseSkeleton(pos, target) {
     const L = this.player.level;
     const m = new Monster('minion', null);
+    const mul = this.base.minionMul;
     m.level = L;
-    m.maxHp = m.hp = SUMMON.hp(L);
+    m.maxHp = m.hp = Math.round(SUMMON.hp(L) * mul);
     m.pos.copy(pos);
     m.root.rotation.y = this.player.root.rotation.y;
     this.scene.add(m.root);
     m.becomeAlly(this);
-    m.dmg = SUMMON.dmg(L);
+    m.dmg = Math.round(SUMMON.dmg(L) * mul);
     m.hp = m.maxHp;
     m.rise = m.riseTotal = SUMMON.rise;
-    m.life = SUMMON.life;
+    m.life = SUMMON.life + this.base.lifeBonus;
     m.root.position.y = -m.def.size;
     if (target && !target.dead) m.command('attack', target);
     this.monsters.push(m);
     this.minions.push(m);
     this.summonFx(pos);
+    this.quests.onSummon();
+  }
+
+  /** Kemik Devi: büyük, güçlü, kısa ömürlü (sınırdan sayılmaz) */
+  raiseGiant() {
+    const p = this.player, L = p.level, mul = this.base.minionMul;
+    for (const g of this.giants) { g.expired = true; g.die(this, null); }
+    p.castSummon();
+    const fwd = new THREE.Vector3(Math.sin(p.root.rotation.y), 0, Math.cos(p.root.rotation.y));
+    const pos = p.pos.clone().addScaledVector(fwd, 3);
+    this.world.resolve(pos, 0.8);
+    const m = new Monster('giant', null);
+    m.level = L;
+    m.root.rotation.y = p.root.rotation.y;
+    this.scene.add(m.root);
+    m.becomeAlly(this);
+    m.maxHp = m.hp = Math.round(SUMMON.hp(L) * 4 * mul);
+    m.dmg = Math.round(SUMMON.dmg(L) * 2.5 * mul);
+    m.pos.copy(pos);
+    m.rise = m.riseTotal = 1.6;
+    m.life = SKILLS.giant.life + this.base.lifeBonus;
+    m.root.position.y = -m.def.size;
+    const t = p.target && !p.target.dead && p.target.team === 'enemy' ? p.target : null;
+    if (t) m.command('attack', t);
+    this.monsters.push(m);
+    this.giants.push(m);
+    this.summonFx(pos); this.summonFx(pos.clone().add(new THREE.Vector3(0.8, 0, 0.5)));
+    this.burstFx(pos.clone().setY(0.5), 2.5, p.auraColor ?? 0x7dffb0);
+    this.ui.log('Kemik Devi topraktan yükseliyor!', 'good');
+    return true;
   }
 
   /** Yerde açılan mezar çemberi + toprak/ruh patlaması */
@@ -612,17 +730,17 @@ class Game {
   /* ---------------- Dost komutları ---------------- */
   allyCommand(type) {
     const all = this.followers();
-    if (!all.length) { this.ui.log('Henüz dostun yok.', 'bad'); return; }
+    if (!all.length) { this.ui.log('Önce ☠ ile iskelet dirilt.', 'bad'); return; }
     if (type === 'attack') {
       const p = this.player;
       let t = p.target && !p.target.dead && p.target.team === 'enemy' ? p.target : this.nearestEnemy(p.pos, 18);
       if (!t) { this.ui.log('Saldırılacak düşman yok.', 'bad'); return; }
       p.target = t;
       all.forEach((a) => a.command('attack', t));
-      this.ui.log(`Dostlar ${t.def.name} hedefine saldırıyor!`, 'good');
+      this.ui.log(`İskeletler ${t.def.name} hedefine saldırıyor!`, 'good');
     } else {
       all.forEach((a) => a.command('recall'));
-      this.ui.log('Dostlar yanına dönüyor.', 'good');
+      this.ui.log('İskeletler yanına dönüyor.', 'good');
     }
   }
 
@@ -641,15 +759,8 @@ class Game {
 
   onPlayerRespawn() {
     for (const m of this.monsters) if (m.team === 'enemy' && m.state === 'chase') { m.state = 'return'; m.target = null; }
-    for (const a of this.followers()) a.pos.set((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3 - 2);
-  }
-
-  questText() {
-    const goal = PLAYER.maxAllies;
-    if (!this.summoned) return 'Görev: <b>☠ Ölü Dirilt</b> ile yerden iskelet asker çağır';
-    if (this.captured === 0) return 'Görev: Bir yaratığı yarala (<b>%30</b> can altı) ve <b>Ruh Taşı</b> ile yakala';
-    if (this.allies.length < goal) return `Görev: Dost ekibini kur — <b>${this.allies.length}/${goal}</b> dost`;
-    return `Ekip tamam! Daha güçlü bölgeleri keşfet · Öldürülen: <b>${this.kills}</b>`;
+    const sp = this.respawnPoint();
+    for (const a of this.followers()) a.pos.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z + (Math.random() - 0.5) * 3 - 2);
   }
 
   /* ---------------- Ana döngü ---------------- */
@@ -676,8 +787,9 @@ class Game {
       const dir = new THREE.Vector3(-mv.y * s + mv.x * c, 0, -mv.y * c - mv.x * s);
       p.tryRoll(this, dir);
     }
-    if (inp.pressed.has('capture')) this.tryCapture();
     if (inp.pressed.has('summon')) this.trySummon();
+    for (const id of ['shield', 'nova', 'drain', 'giant']) if (inp.pressed.has(id)) this.skills.cast(id);
+    if (inp.pressed.has('interact')) this.interact();
     if (inp.pressed.has('potion')) this.useItem('potion');
     if (inp.pressed.has('allyAttack')) this.allyCommand('attack');
     if (inp.pressed.has('allyRecall')) this.allyCommand('recall');
@@ -688,7 +800,16 @@ class Game {
     if (!p.target || p.target.dead || p.target.team !== 'enemy' || dist2D(p.pos, p.target.pos) > 12) p.target = this.nearestEnemy(p.pos, 6);
 
     for (const m of this.monsters) m.update(dt, this);
+    this.skills.update(dt);
     this.updateProjectiles(dt);
+    this.quests.update(dt, p);
+    if (this.world.map.base) this.base.update(dt);
+    // Yakındaki etkileşim (NPC / bina / geçit)
+    this.interactTarget = this.findInteract();
+    if (this.ui.baseOpen && this.interactTarget?.kind !== 'build') this.closeBase();
+    if (this.ui.dialogOpen && this.interactTarget?.kind !== 'npc') this.quests.close();
+    this.saveTimer -= dt;
+    if (this.saveTimer <= 0) { this.saveTimer = 20; this.save(); }
     // Ölüleri temizle
     for (let i = this.monsters.length - 1; i >= 0; i--) {
       const m = this.monsters[i];
@@ -779,23 +900,28 @@ window.__game = game; // hata ayıklama için
 game.load().then(() => {
   // Nekromant tanıtım kartı
   const c = CLASSES.necro;
+  const save = readSave();
+  const skills = Object.values(SKILLS).map((k) => `<b>${k.icon} ${k.name}</b>${k.lvl > 1 ? ` <i>(Sv.${k.lvl})</i>` : ''}`).join(' · ');
   $('classCards').innerHTML = `
     <div class="heroCard">
       <img src="${game.heroPortrait()}" alt="">
       <div>
         <div class="cName">${c.icon} ${c.name}</div>
         <div class="cDesc">${c.desc}</div>
-        <div class="cSkills"><b>⚔ Ruh Büyüsü</b> — uzaktan, alan hasarlı<br><b>☠ Ölü Dirilt</b> — yerden iskelet asker çağırır<br><b>◈ Ruh Bağla</b> — yaralı yaratığı kalıcı dost yapar</div>
-        <div class="cStats">Can ${c.hp} · Hasar ${c.dmg[0]}-${c.dmg[1]} · Menzil ${c.range}m</div>
-        <button id="btnStart">Başla</button>
+        <div class="cSkills"><b>⚔ Ruh Büyüsü</b> · ${skills}</div>
+        <div class="startBtns">
+          ${save ? `<button id="btnStart">Devam Et · Sv.${save.lvl} ${MAPS[save.map]?.name ?? ''}</button><button id="btnNew">Yeni Oyun</button>` : '<button id="btnStart">Başla</button>'}
+        </div>
       </div>
     </div>`;
-  $('btnStart').addEventListener('click', () => {
+  const go = (sv) => {
     if (matchMedia('(pointer: coarse)').matches) game.fullscreen();
-    game.start();
-  });
+    game.start(sv);
+  };
+  $('btnStart').addEventListener('click', () => go(save));
+  $('btnNew')?.addEventListener('click', () => { if (confirm('Kayıtlı oyun silinsin ve yeni oyun başlasın mı?')) go(null); });
   const q = new URLSearchParams(location.search);
-  if (q.has('autostart')) game.start();
+  if (q.has('autostart')) game.start(q.has('fresh') ? null : save);
 }).catch((e) => {
   console.error(e);
   $('loadTxt').textContent = 'Yükleme hatası: ' + e.message;

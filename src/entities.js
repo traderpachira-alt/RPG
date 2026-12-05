@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
-import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE } from './config.js';
+import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE, SKILLS } from './config.js';
 import { dressHead, setRobe, makeStaff } from './necro.js';
 
 const tmp = new THREE.Vector3();
@@ -144,7 +144,8 @@ export class Player extends Actor {
     this.level = 1; this.xp = 0;
     this.atkTimer = 0; this.atkLock = 0; this.hitPending = null; this.combo = 0;
     this.rollTimer = 0; this.rollCd = 0; this.rollDir = new THREE.Vector3();
-    this.potionCd = 0; this.captureCd = 0;
+    this.potionCd = 0;
+    this.baseHp = 0; this.spellMul = 1; // üs (Nekromant Kulesi) bonusları
     this.target = null;
     this.regenTimer = 0;
     this.equip = { weapon: null, armor: null, accessory: null };
@@ -161,7 +162,7 @@ export class Player extends Actor {
   /** Seviye + ekipmandan statları hesaplar */
   recalc() {
     const c = this.cls, L = this.level - 1;
-    let atk = 0, hp = 0, def = 0, crit = 0.05, cap = 0, summon = 0;
+    let atk = 0, hp = 0, def = 0, crit = 0.05, cdr = 0, summon = 0;
     for (const it of Object.values(this.equip)) {
       if (!it) continue;
       const g = GEAR[it.id], p = it.plus || 0;
@@ -169,12 +170,12 @@ export class Player extends Actor {
       else hp += p * UPGRADE.hp;
       hp += g.hp || 0;
       def += (g.def || 0) + (g.slot === 'armor' ? p * UPGRADE.def : 0);
-      crit += g.crit || 0; cap += g.cap || 0; summon += g.summon || 0;
+      crit += g.crit || 0; cdr += g.cdr || 0; summon += g.summon || 0;
     }
-    this.maxHp = Math.round(c.hp + L * 15 + hp);
+    this.maxHp = Math.round(c.hp + L * 15 + hp + this.baseHp);
     if (this.hp !== undefined) this.hp = Math.min(this.hp, this.maxHp);
-    this.atkBonus = atk; this.def = def; this.crit = crit; this.capBonus = cap; this.summonBonus = summon;
-    this.dmgMul = 1 + 0.12 * L;
+    this.atkBonus = atk; this.def = def; this.crit = crit; this.cdr = cdr; this.summonBonus = summon;
+    this.dmgMul = (1 + 0.12 * L) * this.spellMul;
   }
   get dmgRange() {
     const [a, b] = this.cls.dmg;
@@ -217,12 +218,16 @@ export class Player extends Actor {
       game.ui.log(`Seviye atladın! Sv.${this.level}`, 'good');
       game.ui.floatText(this.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
       game.world.emit(tmp.set(this.pos.x, 0.3, this.pos.z), { color: 0xffd24a, count: 50, speed: 3, up: 5, gravity: -4, life: 1.2, size: 0.3, spread: 0.8 });
+      for (const [id, sk] of Object.entries(SKILLS)) if (sk.lvl === this.level) game.onSkillUnlock(id);
     }
   }
 
   takeDamage(n, game) {
     if (this.dead || this.rollTimer > 0) return; // yuvarlanırken hasar alınmaz
     n = Math.max(1, Math.round(n - this.def));
+    const left = game.skills ? game.skills.absorb(n) : n;
+    if (left <= 0) { game.ui.floatText(this.pos, 'emildi', 'info'); return; }
+    n = left;
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, '-' + n, 'player');
     game.world.emit(tmp.set(this.pos.x, 1.0, this.pos.z), { color: 0xff5a4a, count: 7, speed: 2.5, up: 2, life: 0.35, size: 0.22, spread: 0.3 });
@@ -234,8 +239,9 @@ export class Player extends Actor {
     this.dead = true;
     this.play('death', 0.1);
     game.ui.log('Öldün! Kampta yeniden doğacaksın…', 'bad');
+    game.skills?.reset();
     setTimeout(() => {
-      this.dead = false; this.hp = this.maxHp; this.pos.set(0, 0, 0);
+      this.dead = false; this.hp = this.maxHp; this.pos.copy(game.respawnPoint());
       this.play('idle', 0.1, true);
       game.onPlayerRespawn();
     }, 3500);
@@ -248,7 +254,7 @@ export class Player extends Actor {
   update(dt, mv, camYaw, game) {
     this.mixer.update(dt);
     if (this.dead) return;
-    this.atkTimer -= dt; this.atkLock -= dt; this.rollCd -= dt; this.potionCd -= dt; this.captureCd -= dt; this.summonCd -= dt;
+    this.atkTimer -= dt; this.atkLock -= dt; this.rollCd -= dt; this.potionCd -= dt; this.summonCd -= dt;
     this.#aura(dt, game);
 
     // Can yenilenmesi (savaş dışında)

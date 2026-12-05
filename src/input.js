@@ -95,7 +95,8 @@ export class Input {
   }
 
   #setupButtons() {
-    const map = { btnAttack: 'attack', btnRoll: 'roll', btnCapture: 'capture', btnPotion: 'potion', btnBag: 'bag', btnAllyAttack: 'allyAttack', btnAllyRecall: 'allyRecall', btnSummon: 'summon' };
+    const map = { btnAttack: 'attack', btnRoll: 'roll', btnPotion: 'potion', btnBag: 'bag', btnAllyAttack: 'allyAttack', btnAllyRecall: 'allyRecall', btnSummon: 'summon',
+      btnShield: 'shield', btnNova: 'nova', btnDrain: 'drain', btnGiant: 'giant', btnInteract: 'interact' };
     for (const [id, action] of Object.entries(map)) {
       const el = document.getElementById(id);
       el.addEventListener('pointerdown', (e) => {
@@ -112,9 +113,10 @@ export class Input {
   }
 
   #setupKeyboard() {
-    const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'capture', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', Digit1: 'allyAttack', Digit2: 'allyRecall', KeyR: 'summon', KeyF: 'summon' };
+    const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'interact', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', KeyZ: 'allyAttack', KeyX: 'allyRecall', KeyR: 'summon', KeyF: 'summon',
+      Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
     window.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      if (e.repeat || e.target.tagName === 'INPUT') return;
       this.keys.add(e.code);
       const a = bind[e.code];
       if (a) { e.preventDefault(); this.pressed.add(a); this.held.add(a); }

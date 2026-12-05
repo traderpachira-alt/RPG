@@ -16,40 +16,44 @@
   <div id="hud" class="hidden">
     <div id="topLeft">
       <div id="playerFrame">
-        <div class="name"><span id="plName" style="color:inherit;margin:0">Avcı</span> <span id="plLevel">Sv.1</span></div>
+        <div class="name"><span id="plName" style="color:inherit;margin:0">Nekromant</span> <span id="plLevel">Sv.1</span></div>
         <div class="bar hp"><div id="plHp"></div><span id="plHpTxt"></span></div>
         <div class="bar xp"><div id="plXp"></div></div>
+        <div id="shieldBar" class="bar shield hidden"><div></div></div>
       </div>
-      <div id="allies"></div>
-    </div>
-    <div id="allyCmds" class="hidden">
-      <button id="btnAllyAttack" class="cmd">⚔ Saldır</button>
-      <button id="btnAllyRecall" class="cmd">↩ Geri gel</button>
+      <div id="mapName"></div>
     </div>
     <div id="topRight">
-      <div id="gold"><span class="coin"></span><span id="goldTxt">0</span></div>
+      <div class="trRow">
+        <div id="gold"><span class="coin"></span><span id="goldTxt">0</span></div>
+        <button id="btnBag" class="small-btn" title="Envanter">🎒</button>
+        <button id="btnFull" class="small-btn" title="Tam ekran">⛶</button>
+      </div>
       <canvas id="minimap" width="140" height="140"></canvas>
-      <button id="btnFull" class="small-btn" title="Tam ekran">⛶</button>
     </div>
     <div id="quest"></div>
     <div id="targetFrame" class="hidden">
       <div class="name" id="tgName"></div>
       <div class="bar hp enemy"><div id="tgHp"></div></div>
-      <div id="tgCapture"></div>
     </div>
     <div id="log"></div>
 
-    <!-- Left hand: joystick zone -->
+    <!-- Sol el: yalnızca hareket -->
     <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
-    <!-- Right hand: camera drag zone + action buttons -->
+    <!-- Sağ el: kamera + tüm komutlar -->
     <div id="camZone"></div>
     <div id="actions">
       <button id="btnAttack" class="act big">⚔</button>
-      <button id="btnRoll" class="act s1">⤼<i class="cd"></i></button>
-      <button id="btnSummon" class="act s5">☠<b id="summonCount">0/2</b><i class="cd"></i></button>
-      <button id="btnCapture" class="act s2 disabled">◈<b id="stoneCount">0</b><i class="cd"></i></button>
-      <button id="btnPotion" class="act s3">✚<b id="potionCount">0</b><i class="cd"></i></button>
-      <button id="btnBag" class="act s4">🎒</button>
+      <button id="btnRoll" class="act in0" title="Atıl (Shift)">⤼<i class="cd"></i></button>
+      <button id="btnSummon" class="act in1 skill summon" title="Ölü Dirilt (R)">☠<b id="summonCount">0/2</b><i class="cd"></i></button>
+      <button id="btnShield" class="act in2 skill" title="Kemik Kalkanı (1)">⛨<i class="cd"></i><span class="lock">Sv.2</span></button>
+      <button id="btnNova" class="act in3 skill" title="Ruh Patlaması (2)">✸<i class="cd"></i><span class="lock">Sv.4</span></button>
+      <button id="btnPotion" class="act out0" title="İksir (Q)">✚<b id="potionCount">0</b><i class="cd"></i></button>
+      <button id="btnDrain" class="act out1 skill" title="Hayat Emme (3)">❦<i class="cd"></i><span class="lock">Sv.6</span></button>
+      <button id="btnGiant" class="act out2 skill" title="Kemik Devi (4)">♜<i class="cd"></i><span class="lock">Sv.8</span></button>
+      <button id="btnAllyAttack" class="act out3 cmd" title="İskeletler saldır (Z)">⚑<small>Saldır</small></button>
+      <button id="btnAllyRecall" class="act out4 cmd" title="İskeletler geri (X)">↩<small>Geri</small></button>
+      <button id="btnInteract" class="hidden">💬 Konuş</button>
     </div>
   </div>
 
@@ -68,9 +72,20 @@
     </div>
   </div>
 
+  <!-- Görev diyaloğu -->
+  <div id="dialog" class="panel hidden"><div id="dlgBody"></div></div>
+
+  <!-- Üs paneli -->
+  <div id="basePanel" class="panel hidden">
+    <div class="panel-head">Nekromant Üssü <button id="baseClose" class="small-btn">✕</button></div>
+    <div id="baseBody"></div>
+  </div>
+
+  <div id="fade"></div>
+
   <div id="loading">
     <div class="title">Ruh Avcısı</div>
-    <div class="sub">Ölüleri dirilt, ruhları bağla, karanlık ordunu kur.</div>
+    <div class="sub">Ölüleri dirilt, üssünü yeniden kur, karanlık ordunu büyüt.</div>
     <div class="loadbar"><div id="loadFill"></div></div>
     <div id="loadTxt">Yükleniyor…</div>
     <div id="classPick" class="hidden">
@@ -78,8 +93,8 @@
       <div id="classCards"></div>
     </div>
     <div class="help">
-      <b>Mobil:</b> Sol başparmak = hareket, sağ başparmak = kamera + saldırı tuşları<br />
-      <b>PC:</b> WASD hareket · Fare sürükle kamera · Space/Sol tık saldırı · Shift atıl · R ölü dirilt · E ruh bağla · Q iksir · I envanter · 1/2 dost komutları
+      <b>Mobil:</b> Sol başparmak = yalnızca hareket · Sağ başparmak = kamera + tüm komutlar<br />
+      <b>PC:</b> WASD hareket · Fare sürükle kamera · Space saldırı · Shift atıl · R ölü dirilt · 1-4 yetenekler · Q iksir · E konuş/etkileşim · Z/X iskelet komutları · I envanter
     </div>
   </div>
   <div id="rotate">Telefonu yatay çevir ↻</div>
