@@ -1,66 +1,76 @@
 // Oyun verileri: yaratık türleri, spawn bölgeleri, eşyalar.
-// Model dosyaları Quaternius (CC0) paketlerinden gelir, bkz. CREDITS.md
+// Model dosyaları Kenney (CC0) paketlerinden gelir, bkz. CREDITS.md
 
 export const WORLD_SIZE = 220; // kare harita kenarı (metre)
 
 export const ITEMS = {
-  coin:   { name: 'Altın',       model: 'items/Coin.glb',           stack: 9999, desc: 'Para birimi.', currency: true },
-  potion: { name: 'Can İksiri',  model: 'items/Potion1_Filled.glb', stack: 20,   desc: '40 can yeniler. (Q)', usable: true },
-  stone:  { name: 'Ruh Taşı',    model: 'items/Crystal2.glb',       stack: 20,   desc: 'Canı %30 altına düşmüş bir yaratığı yakalamak için gerekir. Can ne kadar düşükse şans o kadar yüksek. (E)' },
-  bone:   { name: 'Kemik',       model: 'items/Bone.glb',           stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
-  ore:    { name: 'Maden',       model: 'items/Mineral.glb',        stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
+  coin:   { name: 'Altın',       model: 'k/mini-dungeon/coin.glb',          stack: 9999, desc: 'Para birimi.', currency: true },
+  potion: { name: 'Can İksiri',  model: 'k/platformer/heart.glb',           stack: 20,   desc: '40 can yeniler. (Q)', usable: true },
+  stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Canı %30 altına düşmüş bir yaratığı yakalamak için gerekir. Can ne kadar düşükse şans o kadar yüksek. (E)' },
+  bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
+  ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Ekipman güçlendirmede kullanılır.' },
 };
 
-// size: hedef boy/uzunluk (metre), anim: model içindeki klip isimlerinin son ekleri
+// Kenney mini karakter animasyonları (insansılar)
+const HUMANOID = { idle: 'idle', walk: 'walk', run: 'sprint', attack: 'attack-melee-right', death: 'die' };
+// Kenney Cube Pets animasyonları (ölüm animasyonu yok: devrilir)
+const PET = { idle: 'idle', walk: 'walk', run: 'run', attack: 'eat', death: null };
+
+// size: hedef boy (metre), anims: model içindeki klip isimleri
 export const MONSTERS = {
-  rat: {
-    name: 'Fare', model: 'monsters/Rat.glb', size: 1.5, level: 1,
-    hp: 40, dmg: 4, speed: 3.4, atkRange: 1.3, atkCd: 1.2, xp: 10,
-    anims: { idle: 'Rat_Idle', walk: 'Rat_Walk', run: 'Rat_Run', attack: 'Rat_Attack', death: 'Rat_Death' },
-    gear: 0.06, drops: [['coin', 1, 3, 0.9], ['bone', 1, 1, 0.5], ['stone', 1, 1, 0.12], ['potion', 1, 1, 0.12]],
+  bee: {
+    name: 'Arı', model: 'k/cube-pets/animal-bee.glb', size: 1.1, level: 1, fly: 0.9,
+    hp: 40, dmg: 4, speed: 3.6, atkRange: 1.3, atkCd: 1.2, xp: 10, anims: PET,
+    gear: 0.06, drops: [['coin', 1, 3, 0.9], ['bone', 1, 1, 0.4], ['stone', 1, 1, 0.12], ['potion', 1, 1, 0.12]],
   },
-  frog: {
-    name: 'Kurbağa', model: 'monsters/Frog.glb', size: 1.3, level: 2,
-    hp: 60, dmg: 6, speed: 3.0, atkRange: 1.5, atkCd: 1.4, xp: 16,
-    anims: { idle: 'Frog_Idle', walk: 'Frog_Jump', run: 'Frog_Jump', attack: 'Frog_Attack', death: 'Frog_Death' },
+  crab: {
+    name: 'Yengeç', model: 'k/cube-pets/animal-crab.glb', size: 1.3, level: 2,
+    hp: 60, dmg: 6, speed: 3.0, atkRange: 1.5, atkCd: 1.4, xp: 16, anims: PET,
     gear: 0.08, drops: [['coin', 2, 5, 0.9], ['bone', 1, 1, 0.4], ['potion', 1, 1, 0.2], ['stone', 1, 1, 0.15]],
   },
-  snake: {
-    name: 'Yılan', model: 'monsters/Snake.glb', size: 2.4, level: 3,
-    hp: 80, dmg: 8, speed: 3.2, atkRange: 1.7, atkCd: 1.3, xp: 24,
-    anims: { idle: 'Snake_Idle', walk: 'Snake_Walk', run: 'Snake_Walk', attack: 'Snake_Attack', death: null },
-    gear: 0.1, drops: [['coin', 3, 7, 0.9], ['bone', 1, 1, 0.4], ['ore', 1, 1, 0.35], ['stone', 1, 1, 0.18]],
+  hog: {
+    name: 'Yaban Domuzu', model: 'k/cube-pets/animal-hog.glb', size: 1.5, level: 3,
+    hp: 85, dmg: 8, speed: 4.0, atkRange: 1.6, atkCd: 1.3, xp: 24, anims: PET,
+    gear: 0.1, drops: [['coin', 3, 7, 0.9], ['bone', 1, 1, 0.45], ['ore', 1, 1, 0.3], ['stone', 1, 1, 0.18]],
   },
-  wasp: {
-    name: 'Eşekarısı', model: 'monsters/Wasp.glb', size: 1.5, level: 4, fly: 1.3,
-    hp: 70, dmg: 10, speed: 4.4, atkRange: 1.8, atkCd: 1.1, xp: 30,
-    anims: { idle: 'Wasp_Flying', walk: 'Wasp_Flying', run: 'Wasp_Flying', attack: 'Wasp_Attack', death: 'Wasp_Death' },
-    gear: 0.12, drops: [['coin', 4, 9, 0.9], ['bone', 1, 2, 0.4], ['potion', 1, 1, 0.25], ['stone', 1, 1, 0.2]],
+  skeleton: {
+    name: 'İskelet', model: 'k/graveyard/character-skeleton.glb', size: 1.8, level: 4, measure: 'height',
+    hp: 95, dmg: 10, speed: 3.4, atkRange: 1.6, atkCd: 1.2, xp: 32, anims: HUMANOID,
+    gear: 0.12, drops: [['coin', 4, 9, 0.9], ['bone', 1, 3, 0.7], ['potion', 1, 1, 0.25], ['stone', 1, 1, 0.2]],
   },
-  spider: {
-    name: 'Örümcek', model: 'monsters/Spider.glb', size: 2.5, level: 5,
-    hp: 130, dmg: 12, speed: 3.6, atkRange: 2.0, atkCd: 1.5, xp: 45,
-    anims: { idle: 'Spider_Idle', walk: 'Spider_Walk', run: 'Spider_Walk', attack: 'Spider_Attack', death: 'Spider_Death' },
-    gear: 0.15, drops: [['coin', 6, 12, 0.95], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.45], ['stone', 1, 2, 0.25]],
+  zombie: {
+    name: 'Zombi', model: 'k/graveyard/character-zombie.glb', size: 1.8, level: 5, measure: 'height',
+    hp: 140, dmg: 11, speed: 2.6, atkRange: 1.6, atkCd: 1.5, xp: 42, anims: HUMANOID,
+    gear: 0.14, drops: [['coin', 5, 11, 0.95], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.4], ['stone', 1, 2, 0.25]],
   },
-  wolf: {
-    name: 'Kurt', model: 'monsters/Wolf.glb', size: 2.8, level: 7,
-    hp: 200, dmg: 16, speed: 5.0, atkRange: 2.2, atkCd: 1.4, xp: 80,
-    anims: { idle: 'Idle', walk: 'Walk', run: 'Gallop', attack: 'Attack', death: 'Death' },
-    gear: 0.25, drops: [['coin', 12, 25, 1], ['bone', 2, 3, 0.6], ['ore', 1, 2, 0.5], ['potion', 1, 2, 0.4], ['stone', 1, 2, 0.35]],
+  orc: {
+    name: 'Ork', model: 'k/mini-dungeon/character-orc.glb', size: 2.0, level: 6, measure: 'height',
+    hp: 175, dmg: 14, speed: 3.8, atkRange: 1.8, atkCd: 1.3, xp: 58, anims: HUMANOID,
+    gear: 0.18, drops: [['coin', 8, 16, 1], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.55], ['potion', 1, 1, 0.3], ['stone', 1, 2, 0.28]],
+  },
+  ghost: {
+    name: 'Hayalet', model: 'k/graveyard/character-ghost.glb', size: 1.9, level: 7, measure: 'height', fly: 0.35, ghost: true,
+    hp: 150, dmg: 17, speed: 4.4, atkRange: 1.8, atkCd: 1.1, xp: 70, anims: HUMANOID,
+    gear: 0.2, drops: [['coin', 10, 20, 1], ['ore', 1, 2, 0.5], ['potion', 1, 2, 0.4], ['stone', 1, 2, 0.35]],
+  },
+  vampire: {
+    name: 'Vampir', model: 'k/graveyard/character-vampire.glb', size: 2.3, level: 9, measure: 'height',
+    hp: 280, dmg: 20, speed: 4.6, atkRange: 2.0, atkCd: 1.2, xp: 120, anims: HUMANOID,
+    gear: 0.3, drops: [['coin', 18, 35, 1], ['bone', 2, 3, 0.6], ['ore', 2, 3, 0.6], ['potion', 1, 2, 0.5], ['stone', 1, 2, 0.4]],
   },
 };
 
 // Metin2 tarzı spawn bölgeleri: yaratıklar bölgede bekler, oyuncu girince saldırır.
-// x,z merkez; r yarıçap; count yaratık sayısı; respawn saniye
+// x,z merkez; r yarıçap; count yaratık sayısı; respawn saniye; biome: bölgenin süsü
 export const ZONES = [
-  { type: 'rat',    x: 22,  z: -14, r: 9,  count: 4, respawn: 12 },
-  { type: 'rat',    x: -20, z: 20,  r: 9,  count: 4, respawn: 12 },
-  { type: 'frog',   x: -34, z: -26, r: 10, count: 4, respawn: 15 },
-  { type: 'snake',  x: 44,  z: 30,  r: 11, count: 4, respawn: 18 },
-  { type: 'wasp',   x: -58, z: 44,  r: 11, count: 4, respawn: 20 },
-  { type: 'spider', x: 66,  z: -50, r: 12, count: 3, respawn: 25 },
-  { type: 'wolf',   x: -70, z: -68, r: 13, count: 3, respawn: 35 },
+  { type: 'bee',      x: 22,  z: -14, r: 9,  count: 4, respawn: 12, biome: 'meadow' },
+  { type: 'crab',     x: -20, z: 22,  r: 9,  count: 4, respawn: 12, biome: 'pond' },
+  { type: 'hog',      x: -36, z: -26, r: 10, count: 4, respawn: 15, biome: 'forest' },
+  { type: 'skeleton', x: 46,  z: 30,  r: 11, count: 4, respawn: 18, biome: 'graveyard' },
+  { type: 'zombie',   x: 64,  z: 62,  r: 11, count: 4, respawn: 20, biome: 'graveyard' },
+  { type: 'orc',      x: 66,  z: -50, r: 12, count: 4, respawn: 25, biome: 'orc' },
+  { type: 'ghost',    x: -60, z: 46,  r: 11, count: 3, respawn: 28, biome: 'haunted' },
+  { type: 'vampire',  x: -70, z: -68, r: 13, count: 3, respawn: 40, biome: 'crypt' },
 ];
 
 export const PLAYER = {
@@ -72,19 +82,33 @@ export const PLAYER = {
 // Yakalama: can %30 altına düşünce aktif. Şans = 25% (eşikte) → 90% (neredeyse ölü)
 export const CAPTURE = { threshold: 0.3, minChance: 0.25, maxChance: 0.9 };
 
+// Doğa (Kenney Nature Kit). collide: çarpışma yarıçapı. Çarpışmasızlar instanced çizilir.
+const N = 'k/nature/';
 export const NATURE = [
-  { model: 'nature/CommonTree_1.glb', size: 7, count: 40, collide: 0.6 },
-  { model: 'nature/CommonTree_2.glb', size: 7.5, count: 35, collide: 0.6 },
-  { model: 'nature/CommonTree_3.glb', size: 6.5, count: 30, collide: 0.6 },
-  { model: 'nature/PineTree_1.glb', size: 9, count: 30, collide: 0.6 },
-  { model: 'nature/PineTree_2.glb', size: 8, count: 25, collide: 0.6 },
-  { model: 'nature/Rock_1.glb', size: 1.4, count: 25, collide: 0.8 },
-  { model: 'nature/Rock_2.glb', size: 1.8, count: 20, collide: 1.0 },
-  { model: 'nature/Rock_Moss_1.glb', size: 1.6, count: 20, collide: 0.9 },
-  { model: 'nature/Bush_1.glb', size: 1.2, count: 50 },
-  { model: 'nature/BushBerries_1.glb', size: 1.2, count: 30 },
-  { model: 'nature/Grass.glb', size: 0.6, count: 260 },
-  { model: 'nature/Flowers.glb', size: 0.5, count: 120 },
+  // size: ölçek çarpanı (Kenney birimi), canopy: kamera engel yarıçapı
+  { model: N + 'tree_oak.glb', size: 4.4, count: 34, collide: 0.6, canopy: 2.2 },
+  { model: N + 'tree_default.glb', size: 3.8, count: 34, collide: 0.6, canopy: 2 },
+  { model: N + 'tree_detailed.glb', size: 4.4, count: 26, collide: 0.6, canopy: 2.4 },
+  { model: N + 'tree_fat.glb', size: 4.6, count: 20, collide: 0.7, canopy: 2.4 },
+  { model: N + 'tree_pineRoundA.glb', size: 5, count: 26, collide: 0.6, canopy: 2 },
+  { model: N + 'tree_pineRoundC.glb', size: 5.2, count: 22, collide: 0.6, canopy: 1.8 },
+  { model: N + 'tree_pineTallA.glb', size: 5.2, count: 20, collide: 0.5, canopy: 1.3 },
+  { model: N + 'rock_largeA.glb', size: 2.6, count: 22, collide: 1.1, canopy: 1.4 },
+  { model: N + 'rock_largeB.glb', size: 2.4, count: 18, collide: 1.0, canopy: 1.3 },
+  { model: N + 'stone_tallA.glb', size: 2.4, count: 12, collide: 0.9, canopy: 1.2 },
+  { model: N + 'log.glb', size: 3, count: 12, collide: 0.6 },
+  { model: N + 'stump_round.glb', size: 2.6, count: 14, collide: 0.4 },
+  { model: N + 'plant_bush.glb', size: 3, count: 70 },
+  { model: N + 'plant_bushLarge.glb', size: 4, count: 40 },
+  { model: N + 'plant_bushDetailed.glb', size: 2.6, count: 40 },
+  { model: N + 'grass.glb', size: 1.7, count: 700 },
+  { model: N + 'grass_large.glb', size: 2, count: 450 },
+  { model: N + 'grass_leafs.glb', size: 2.4, count: 250 },
+  { model: N + 'flower_redA.glb', size: 2, count: 140 },
+  { model: N + 'flower_yellowA.glb', size: 2.2, count: 140 },
+  { model: N + 'flower_purpleA.glb', size: 2, count: 120 },
+  { model: N + 'mushroom_redGroup.glb', size: 2, count: 50 },
+  { model: N + 'mushroom_tanGroup.glb', size: 2, count: 40 },
 ];
 
 /* ======================= SINIFLAR ======================= */
@@ -93,17 +117,17 @@ export const CLASSES = {
   warrior: {
     name: 'Savaşçı', icon: '⚔', kind: 'melee', hp: 150, dmg: [14, 20], range: 2.4, cd: 0.55,
     desc: 'Yakın dövüş ustası. Yüksek can, önündeki tüm düşmanlara vurur.',
-    color: 0x8d939e, weapon: 'sword_iron', armor: 'armor_leather',
+    model: 'k/mini-arena/character-soldier.glb', weapon: 'sword_iron', armor: 'armor_leather',
   },
   archer: {
     name: 'Okçu', icon: '➶', kind: 'arrow', hp: 110, dmg: [12, 17], range: 13, cd: 0.6, projSpeed: 30,
     desc: 'Uzaktan hızlı oklar atar. Düşmanlar yanına gelmeden onları zayıflatır.',
-    color: 0x5d7a3a, weapon: 'bow_wood', armor: 'armor_leather',
+    model: 'k/mini-forest/character-archer.glb', weapon: 'bow_wood', armor: 'armor_leather',
   },
   mage: {
     name: 'Büyücü', icon: '✦', kind: 'orb', hp: 95, dmg: [16, 23], range: 12, cd: 0.9, projSpeed: 17, aoe: 2.4,
     desc: 'Patlayan büyü küreleri fırlatır, gruplara alan hasarı verir. Canı düşüktür.',
-    color: 0x5b3f94, weapon: 'staff_apprentice', armor: 'armor_leather',
+    model: 'k/graveyard/character-keeper.glb', recolor: 'mage', weapon: 'staff_apprentice', armor: 'armor_leather',
   },
 };
 
@@ -111,20 +135,20 @@ export const CLASSES = {
 // slot: weapon | armor | accessory · cls: yalnızca o sınıf kullanabilir · lvl: gereken seviye
 // atk: eklenen hasar · hp: eklenen can · def: gelen hasardan düşülen · crit: kritik şansı · cap: yakalama şansı bonusu
 export const GEAR = {
-  sword_iron:       { name: 'Demir Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 1, atk: 0,  model: 'items/Sword.glb',        price: 10 },
-  sword_big:        { name: 'Büyük Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 3, atk: 7,  model: 'items/Sword_big.glb',    price: 40 },
-  sword_gold:       { name: 'Altın Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 6, atk: 15, model: 'items/Sword_Golden.glb', price: 120 },
-  bow_wood:         { name: 'Tahta Yay',      slot: 'weapon', cls: 'archer',  lvl: 1, atk: 0,  model: 'items/Bow_Wooden.glb',   price: 10 },
-  bow_gold:         { name: 'Altın Yay',      slot: 'weapon', cls: 'archer',  lvl: 5, atk: 12, model: 'items/Bow_Golden.glb',   price: 100 },
-  staff_apprentice: { name: 'Çırak Asası',    slot: 'weapon', cls: 'mage',    lvl: 1, atk: 0,  model: 'items/Crystal1.glb', staff: 0x7fd6ff, price: 10 },
-  staff_crystal:    { name: 'Kristal Asa',    slot: 'weapon', cls: 'mage',    lvl: 5, atk: 13, model: 'items/Crystal3.glb', staff: 0xff7ad9, price: 100 },
-  armor_leather:    { name: 'Deri Zırh',      slot: 'armor', lvl: 1, hp: 15, def: 1, model: 'items/Armor_Leather.glb', price: 10 },
-  armor_metal:      { name: 'Demir Zırh',     slot: 'armor', lvl: 3, hp: 40, def: 3, model: 'items/Armor_Metal.glb', helmet: 'items/Helmet1.glb', price: 50 },
-  armor_gold:       { name: 'Altın Zırh',     slot: 'armor', lvl: 6, hp: 75, def: 5, model: 'items/Armor_Golden.glb', helmet: 'items/Helmet3.glb', tint: 0xd9a933, price: 140 },
-  ring_silver:      { name: 'Gümüş Yüzük',    slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'items/Ring1.glb', price: 35 },
-  necklace_soul:    { name: 'Ruh Kolyesi',    slot: 'accessory', lvl: 3, hp: 15, cap: 0.12, model: 'items/Necklace1.glb', price: 60 },
+  sword_iron:       { name: 'Demir Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 1, atk: 0,  model: 'k/mini-dungeon/weapon-sword.glb', price: 10 },
+  sword_big:        { name: 'Savaş Kılıcı',   slot: 'weapon', cls: 'warrior', lvl: 3, atk: 7,  model: 'k/mini-arena/weapon-sword.glb', big: true, price: 40 },
+  sword_gold:       { name: 'Altın Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 6, atk: 15, model: 'k/mini-arena/weapon-sword.glb', big: true, tint: 0xffc93c, price: 120 },
+  bow_wood:         { name: 'Tahta Yay',      slot: 'weapon', cls: 'archer',  lvl: 1, atk: 0,  model: 'k/mini-forest/weapon-bow.glb', price: 10 },
+  bow_gold:         { name: 'Altın Yay',      slot: 'weapon', cls: 'archer',  lvl: 5, atk: 12, model: 'k/mini-forest/weapon-bow.glb', tint: 0xffc93c, price: 100 },
+  staff_apprentice: { name: 'Çırak Asası',    slot: 'weapon', cls: 'mage',    lvl: 1, atk: 0,  model: 'k/tower-defense/detail-crystal.glb', staff: 0x7fd6ff, price: 10 },
+  staff_crystal:    { name: 'Kristal Asa',    slot: 'weapon', cls: 'mage',    lvl: 5, atk: 13, model: 'k/tower-defense/detail-crystal.glb', staff: 0xff7ad9, price: 100 },
+  armor_leather:    { name: 'Tahta Kalkan',   slot: 'armor', lvl: 1, hp: 15, def: 1, model: 'k/mini-dungeon/shield-round.glb', price: 10 },
+  armor_metal:      { name: 'Demir Kalkan',   slot: 'armor', lvl: 3, hp: 40, def: 3, model: 'k/mini-dungeon/shield-rectangle.glb', price: 50 },
+  armor_gold:       { name: 'Altın Kalkan',   slot: 'armor', lvl: 6, hp: 75, def: 5, model: 'k/mini-dungeon/shield-rectangle.glb', tint: 0xffc93c, price: 140 },
+  ring_silver:      { name: 'Şans Yıldızı',   slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'k/platformer/star.glb', tint: 0xdfe8f0, price: 35 },
+  necklace_soul:    { name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cap: 0.12, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
 };
-export const SLOT_NAMES = { weapon: 'Silah', armor: 'Zırh', accessory: 'Takı' };
+export const SLOT_NAMES = { weapon: 'Silah', armor: 'Kalkan', accessory: 'Takı' };
 
 // Güçlendirme (Metin2 tarzı +0 → +9). Başarısızlıkta malzeme gider, eşya korunur.
 export const UPGRADE = {

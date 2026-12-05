@@ -17,9 +17,13 @@ export async function loadAll(paths, onProgress) {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
-        // Quaternius modelleri metalik görünebiliyor, mobilde ucuz ve canlı kalsın
+        // Kenney renk paleti dokusu: mat ve keskin renkli kalsın
         const mats = Array.isArray(o.material) ? o.material : [o.material];
-        mats.forEach((m) => { if (m) { m.metalness = 0; m.roughness = 0.9; } });
+        mats.forEach((m) => {
+          if (!m) return;
+          m.metalness = 0; m.roughness = 0.85;
+          if (m.map) { m.map.magFilter = THREE.NearestFilter; m.map.anisotropy = 1; }
+        });
       }
     });
     cache.set(p, gltf);
@@ -57,7 +61,7 @@ async function loadJsonGltf(url) {
     dv.setUint32(o, binLen, true); dv.setUint32(o + 4, 0x004e4942, true);
     out.set(bin, o + 8);
   }
-  return loader.parseAsync(out.buffer, '');
+  return loader.parseAsync(out.buffer, url.slice(0, url.lastIndexOf('/') + 1));
 }
 
 /**
@@ -65,10 +69,24 @@ async function loadJsonGltf(url) {
  * bir sarmalayıcı grup içine yerleştirir.
  * @returns {{ root: THREE.Group, model: THREE.Object3D, clips: THREE.AnimationClip[] }}
  */
-export function instantiate(path, size, { measure = 'max' } = {}) {
+export function instantiate(path, size, { measure = 'max', tint = null, recolor = null } = {}) {
   const gltf = cache.get(path);
   if (!gltf) throw new Error('Model yüklenmedi: ' + path);
   const model = SkeletonUtils.clone(gltf.scene);
+  if (tint != null || recolor) {
+    // Malzemeler kopyalar arasında ortak: boyamadan önce bu kopyaya özel yap
+    const col = tint != null ? new THREE.Color(tint) : null;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const one = (m) => {
+        const c = m.clone();
+        if (col) c.color.multiply(col);
+        if (recolor && c.map) c.map = recolorMap(c.map, recolor);
+        return c;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+    });
+  }
   const root = new THREE.Group();
   root.add(model);
   if (!gltf._norm) gltf._norm = {};
@@ -77,7 +95,8 @@ export function instantiate(path, size, { measure = 'max' } = {}) {
     const box = measureBox(gltf.scene, gltf.animations);
     const dims = box.getSize(new THREE.Vector3());
     const ref = measure === 'height' ? dims.y : Math.max(dims.x, dims.y, dims.z);
-    const s = size / (ref || 1);
+    // 'scale': size doğrudan ölçek çarpanıdır (Kenney paketleri ortak birim kullanır)
+    const s = measure === 'scale' ? size : size / (ref || 1);
     const center = box.getCenter(new THREE.Vector3());
     gltf._norm[key] = { s, offset: new THREE.Vector3(-center.x * s, -box.min.y * s, -center.z * s) };
   }
@@ -87,11 +106,46 @@ export function instantiate(path, size, { measure = 'max' } = {}) {
   return { root, model, clips: gltf.animations };
 }
 
+// Palet dokusunda belirli renk tonlarını değiştirir (ör. büyücü: yeşil kıyafet → mor)
+const RECOLORS = {
+  // [tonAralığıMin, max, yeniTon, doygunlukÇarpanı] (ton 0..1)
+  mage: [[0.2, 0.5, 0.75, 1.1], [0.03, 0.12, 0.68, 0.55, 0.45]],
+};
+const recolorCache = new Map();
+function recolorMap(tex, key) {
+  const ck = tex.uuid + key;
+  if (recolorCache.has(ck)) return recolorCache.get(ck);
+  const img = tex.image;
+  const cv = document.createElement('canvas');
+  cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, cv.width, cv.height);
+  const d = data.data, c = new THREE.Color(), hsl = {};
+  for (let i = 0; i < d.length; i += 4) {
+    c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    c.getHSL(hsl);
+    for (const [a, b, h, sm, lMax] of RECOLORS[key]) {
+      if (hsl.h >= a && hsl.h <= b && hsl.s > 0.2 && (lMax == null || hsl.l < lMax)) {
+        c.setHSL(h, Math.min(1, hsl.s * sm), hsl.l);
+        d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255;
+        break;
+      }
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = tex.colorSpace; t.flipY = tex.flipY; t.magFilter = THREE.NearestFilter;
+  t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
+  recolorCache.set(ck, t);
+  return t;
+}
+
 // Skinned mesh'ler için kemik pozisyonlarını hesaba katan sınır kutusu
 function measureBox(scene, clips = []) {
   // Bazı modellerin dinlenme pozu yan yatık; ölçümü bekleme (idle) pozunda yap
   let mixer = null;
-  const idle = clips.find((c) => /idle|flying/i.test(c.name)) || clips[0];
+  const idle = clips.find((c) => c.name === 'idle') || clips.find((c) => /idle|flying/i.test(c.name)) || clips[0];
   if (idle) { mixer = new THREE.AnimationMixer(scene); mixer.clipAction(idle).play(); mixer.update(0); }
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -134,7 +188,7 @@ export function makeIcons(itemDefs) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
   const icons = {};
   for (const [id, def] of Object.entries(itemDefs)) {
-    const { root } = instantiate(def.model, 1);
+    const { root } = instantiate(def.model, 1, { tint: def.tint });
     root.rotation.set(0.35, -0.6, 0.15);
     scene.add(root);
     const box = new THREE.Box3().setFromObject(root);
@@ -163,8 +217,8 @@ export function makePortraits(monsterDefs) {
   const out = {};
   for (const [id, def] of Object.entries(monsterDefs)) {
     const { root, model, clips } = instantiate(def.model, 1);
-    root.rotation.y = 1.1;
-    const idle = clips.find((c) => /idle|flying/i.test(c.name));
+    root.rotation.y = 0.5;
+    const idle = clips.find((c) => /idle/i.test(c.name));
     if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.2); }
     scene.add(root);
     const box = measureBox(root);

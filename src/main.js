@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
 import { ITEMS, MONSTERS, ZONES, NATURE, PLAYER, CAPTURE, CLASSES, GEAR, UPGRADE } from './config.js';
-import { World, rng } from './world.js';
+import { World, WORLD_MODELS, rng } from './world.js';
+
+const ARROW_MODEL = 'k/mini-forest/weapon-arrow.glb';
 import { Player, Monster, Pickup, dist2D } from './entities.js';
 import { Inventory, itemDef, isGear } from './inventory.js';
 import { Input } from './input.js';
@@ -36,11 +38,12 @@ class Game {
   }
 
   async load() {
-    const paths = new Set(['characters/KnightCharacter.glb', 'items/Sword.glb']);
+    const paths = new Set(WORLD_MODELS);
+    Object.values(CLASSES).forEach((c) => paths.add(c.model));
     Object.values(MONSTERS).forEach((m) => paths.add(m.model));
     Object.values(ITEMS).forEach((i) => paths.add(i.model));
-    Object.values(GEAR).forEach((g) => { paths.add(g.model); if (g.helmet) paths.add(g.helmet); });
-    paths.add('items/Arrow.glb');
+    Object.values(GEAR).forEach((g) => paths.add(g.model));
+    paths.add(ARROW_MODEL);
     NATURE.forEach((n) => paths.add(n.model));
     await loadAll([...paths], (p) => {
       $('loadFill').style.width = (p * 100) + '%';
@@ -131,7 +134,7 @@ class Game {
 
   dropItem(id, qty, pos, plus = 0) {
     const gear = isGear(id);
-    const { root } = instantiate(itemDef(id).model, id === 'coin' ? 0.45 : gear ? 0.7 : 0.55);
+    const { root } = instantiate(itemDef(id).model, id === 'coin' ? 0.45 : gear ? 0.7 : 0.55, { tint: itemDef(id).tint });
     const g = new THREE.Group();
     g.add(root);
     g.position.copy(pos);
@@ -208,7 +211,7 @@ class Game {
     from.addScaledVector(fwd, 0.6);
     let obj;
     if (cls.kind === 'arrow') {
-      const { root } = instantiate('items/Arrow.glb', 0.9);
+      const { root } = instantiate(ARROW_MODEL, 0.9);
       obj = new THREE.Group();
       // okun uzun eksenini +Z'ye hizala (lookAt +Z'yi hedefe çevirir)
       const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
@@ -270,6 +273,7 @@ class Game {
     const s = new THREE.Mesh(geo, mat);
     s.position.copy(pos);
     this.scene.add(s);
+    this.world.emit(pos, { color, count: 22, speed: radius * 2.2, up: 2, gravity: -3, life: 0.5, size: 0.3, spread: 0.3 });
     const t0 = performance.now();
     const step = () => {
       const t = (performance.now() - t0) / 350;
@@ -380,6 +384,7 @@ class Game {
     const s = new THREE.Mesh(geo, mat);
     s.position.copy(pos); s.position.y += size * 0.4;
     this.scene.add(s);
+    this.world.emit(s.position, { color: 0x9fe8ff, count: 40, speed: 2.5, up: 3, gravity: -2, life: 1.0, size: 0.3, spread: size * 0.6 });
     const t0 = performance.now();
     const step = () => {
       const t = (performance.now() - t0) / 600;
@@ -571,7 +576,7 @@ class Game {
       }
     }
 
-    this.world.update(p.pos);
+    this.world.update(p.pos, dt, this.camera);
     this.updateCamera(dt);
     this.renderer.render(this.scene, this.camera);
 

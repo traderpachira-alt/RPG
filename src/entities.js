@@ -3,52 +3,115 @@ import { instantiate, findClip } from './assets.js';
 import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE } from './config.js';
 
 const tmp = new THREE.Vector3();
-// Silahların eldeki duruşu (kemik uzayında, metre/radyan)
+// Silahların eldeki duruşu: elin ucuna göre ek konum (metre) ve dönüş (radyan).
 export const WEAPON_POSE = {
-  warrior: { rot: [0, 0, 0], pos: [0, 0, 0] },
-  archer: { rot: [0, 0, Math.PI / 2], pos: [0, 0, 0] },
-  mage: { rot: [0, 0, Math.PI / 2], pos: [0, 0, 0] },
+  warrior: { rot: [Math.PI / 2, 0, 0], pos: [0, 0.04, 0.02] },
+  archer: { rot: [0, 0, 0], pos: [0, 0.04, 0.04] },
+  mage: { rot: [0, 0, 0], pos: [0, 0.04, 0.04] },
 };
-export const HELMET_POSE = { rot: [0, 0, 0], pos: [0, 0, 0] };
+// Kalkan: savaşçıda sol kolun dışında, diğerlerinde sırtta (gövde merkezine göre)
+export const SHIELD_POSE = {
+  arm: { rot: [0, Math.PI / 2, 0], pos: [0.1, 0.12, 0], at: 'mid' },
+  back: { rot: [0, Math.PI, 0], pos: [0, 0.05, -0.2], at: 'mid' },
+};
 
-/** Nesneyi kemiğe takar; kemiğin dünya ölçeğini sıfırlar, pozu metre cinsinden uygular */
-function attachScaled(actor, bone, obj, pose) {
-  actor.root.updateMatrixWorld(true);
-  const ws = bone.getWorldScale(new THREE.Vector3());
-  obj.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
-  obj.rotation.set(...pose.rot);
-  obj.position.set(pose.pos[0] / ws.x, pose.pos[1] / ws.y, pose.pos[2] / ws.z);
-  bone.add(obj);
+const _v = new THREE.Vector3();
+/**
+ * Bir uzuv (kol/gövde) için takma çerçevesi bulur.
+ * Kenney skinned modellerde kemik uzayı görünen mesh'ten farklı ölçekte olduğundan
+ * kemiğin altına (boneInverse · bindMatrix) çerçevesi eklenir: çerçeve koordinatları = mesh koordinatları.
+ * @returns {{frame: THREE.Object3D, box: THREE.Box3}} box: uzvun çerçevedeki sınır kutusu
+ */
+function limbFrame(model, name) {
+  const node = model.getObjectByName(name);
+  if (!node) return null;
+  let sm = null, idx = -1;
+  model.traverse((o) => {
+    if (sm || !o.isSkinnedMesh) return;
+    const i = o.skeleton.bones.indexOf(node);
+    if (i >= 0) { sm = o; idx = i; }
+  });
+  const box = new THREE.Box3();
+  if (sm) {
+    const frame = new THREE.Group();
+    frame.matrixAutoUpdate = false;
+    frame.matrix.copy(sm.skeleton.boneInverses[idx]).multiply(sm.bindMatrix);
+    node.add(frame);
+    // uzva bağlı köşelerin kutusu (mesh/geometri uzayında)
+    const pos = sm.geometry.attributes.position, si = sm.geometry.attributes.skinIndex, sw = sm.geometry.attributes.skinWeight;
+    for (let i = 0; i < pos.count; i++) {
+      for (let k = 0; k < 4; k++) {
+        if (si.getComponent(i, k) === idx && sw.getComponent(i, k) > 0.5) { box.expandByPoint(_v.fromBufferAttribute(pos, i)); break; }
+      }
+    }
+    return { frame, box };
+  }
+  // Skinned değil: düğüm doğrudan mesh (graveyard karakterleri)
+  if (node.isMesh) { node.geometry.computeBoundingBox(); box.copy(node.geometry.boundingBox); }
+  return { frame: node, box };
 }
 
-/** Silah modeli: kılıç/yay doğrudan, asa = sap + kristal */
+/** Nesneyi uzva takar. pose.at: 'tip' = uzvun alt ucu (el), 'mid' = orta; pos metre cinsinden ek kayma */
+function attachScaled(actor, limb, obj, pose) {
+  actor.root.updateMatrixWorld(true);
+  const ws = limb.frame.getWorldScale(new THREE.Vector3());
+  const b = limb.box, c = b.getCenter(new THREE.Vector3());
+  const anchor = pose.at === 'mid' ? c : new THREE.Vector3(c.x, b.min.y + (b.max.y - b.min.y) * 0.12, c.z);
+  obj.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+  obj.rotation.set(...pose.rot);
+  obj.position.set(anchor.x + pose.pos[0] / ws.x, anchor.y + pose.pos[1] / ws.y, anchor.z + pose.pos[2] / ws.z);
+  limb.frame.add(obj);
+}
+
+/** Modeli uzun ekseni +Y olacak, tutma noktası (alt uç ya da orta) orijinde olacak şekilde sarar */
+function alignY(root, { center = false, grip = 0.15 } = {}) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const inner = new THREE.Group();
+  inner.add(root);
+  if (size.x >= size.y && size.x >= size.z) inner.rotation.z = Math.PI / 2;
+  else if (size.z >= size.y) inner.rotation.x = -Math.PI / 2;
+  const wrap = new THREE.Group();
+  wrap.add(inner);
+  wrap.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(inner);
+  const c = b2.getCenter(new THREE.Vector3());
+  const h = b2.max.y - b2.min.y;
+  inner.position.set(-c.x, center ? -c.y : -(b2.min.y + h * grip), -c.z);
+  return wrap;
+}
+
+/** Silah modeli: kılıç/yay Kenney modeli, asa = tahta sap + kristal */
 export function makeWeaponModel(g) {
   const grp = new THREE.Group();
   if (g.staff) {
-    // Kılıç modelinin uzun ekseni boyunca bir asa kur (eldeki duruş kılıçla aynı olsun)
-    const ref = instantiate('items/Sword.glb', 0.95).root;
-    const size = new THREE.Box3().setFromObject(ref).getSize(new THREE.Vector3());
-    const axis = size.x > size.y && size.x > size.z ? 'x' : size.y > size.z ? 'y' : 'z';
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.3, 6), new THREE.MeshLambertMaterial({ color: 0x5a3a1e }));
-    const { root: gem } = instantiate(g.model, 0.22);
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: g.staff, transparent: true, opacity: 0.35, depthWrite: false }));
-    const inner = new THREE.Group();
-    stick.position.y = 0.2; gem.position.y = 0.85; glow.position.y = 0.95;
-    inner.add(stick, gem, glow);
-    // y ekseninden referans eksene çevir
-    if (axis === 'x') inner.rotation.z = -Math.PI / 2;
-    else if (axis === 'z') inner.rotation.x = Math.PI / 2;
-    grp.add(inner);
+    const wood = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.35, 0.06), wood);
+    stick.position.y = 0.3;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), wood);
+    cap.position.y = 0.97;
+    const { root: gem } = instantiate(g.model, 0.28, { tint: g.staff });
+    gem.position.y = 1.0;
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), new THREE.MeshBasicMaterial({ color: g.staff, transparent: true, opacity: 0.35, depthWrite: false }));
+    glow.position.y = 1.13;
+    grp.add(stick, cap, gem, glow);
     grp.userData.tip = glow;
   } else {
-    const { root } = instantiate(g.model, g.cls === 'archer' ? 0.9 : g.atk >= 7 ? 1.15 : 0.95);
-    if (g.cls === 'archer') {
-      // yayı tutma noktası ortada olsun
-      const c = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
-      root.position.sub(c);
-    }
-    grp.add(root);
+    const bow = g.cls === 'archer';
+    const { root } = instantiate(g.model, bow ? 1.25 : g.big ? 1.15 : 0.95, { tint: g.tint });
+    grp.add(alignY(root, { center: bow }));
   }
+  return grp;
+}
+
+/** Kalkan modeli */
+export function makeShieldModel(g) {
+  const { root } = instantiate(g.model, g.id === 'armor_leather' ? 0.6 : 0.7, { tint: g.tint });
+  const box = new THREE.Box3().setFromObject(root);
+  const c = box.getCenter(new THREE.Vector3());
+  root.position.sub(c);
+  const grp = new THREE.Group();
+  grp.add(root);
   return grp;
 }
 
@@ -62,8 +125,8 @@ export function dist2D(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
 /** Ortak: model + animasyon karıştırıcı + can */
 class Actor {
-  constructor(modelPath, size, animMap, measure) {
-    const { root, model, clips } = instantiate(modelPath, size, { measure });
+  constructor(modelPath, size, animMap, measure, opts = {}) {
+    const { root, model, clips } = instantiate(modelPath, size, { measure, ...opts });
     this.root = root;
     this.model = model;
     this.mixer = new THREE.AnimationMixer(model);
@@ -97,10 +160,12 @@ class Actor {
 /* ======================= OYUNCU ======================= */
 export class Player extends Actor {
   constructor(clsId) {
-    super('characters/KnightCharacter.glb', 1.8, {
-      idle: 'Idle_swordRight', run: 'Run_swordRight', walk: 'Walking', attack: 'Run_swordAttack',
-      attack2: 'swordAttackJump', roll: 'Roll_sword', death: 'Death',
-    }, 'height');
+    const cls = CLASSES[clsId];
+    const shoot = cls.kind === 'arrow' ? 'holding-both-shoot' : cls.kind === 'orb' ? 'holding-right-shoot' : null;
+    super(cls.model, 1.8, {
+      idle: 'idle', run: 'sprint', walk: 'walk', attack: shoot || 'attack-melee-right',
+      attack2: shoot ? null : 'attack-melee-left', roll: 'jump', death: 'die',
+    }, 'height', { recolor: cls.recolor });
     this.actions.attack2?.setLoop(THREE.LoopOnce, 1);
     this.clsId = clsId;
     this.cls = CLASSES[clsId];
@@ -113,15 +178,9 @@ export class Player extends Actor {
     this.target = null;
     this.regenTimer = 0;
     this.equip = { weapon: null, armor: null, accessory: null };
-    // Zırh materyali oyuncuya özel: sınıf rengine boyanabilsin
-    this.armorMats = [];
-    this.model.traverse((o) => {
-      if (!o.isMesh) return;
-      const clone = (m) => { const c = m.clone(); if (/armor/i.test(m.name)) this.armorMats.push(c); return c; };
-      o.material = Array.isArray(o.material) ? o.material.map(clone) : clone(o.material);
-    });
-    this.hand = this.model.getObjectByName('PalmR');
-    this.head = this.model.getObjectByName('Head');
+    this.hand = limbFrame(this.model, 'arm-right');
+    this.armL = limbFrame(this.model, 'arm-left');
+    this.torso = limbFrame(this.model, 'torso');
     this.recalc();
     this.hp = this.maxHp;
     this.play('idle', 0);
@@ -159,7 +218,7 @@ export class Player extends Actor {
   /** Elindeki silah ve kafadaki miğferi günceller */
   refreshVisuals() {
     if (this.weaponObj) { this.weaponObj.removeFromParent(); this.weaponObj = null; }
-    if (this.helmetObj) { this.helmetObj.removeFromParent(); this.helmetObj = null; }
+    if (this.shieldObj) { this.shieldObj.removeFromParent(); this.shieldObj = null; }
     const w = this.equip.weapon && GEAR[this.equip.weapon.id];
     if (w && this.hand) {
       const obj = makeWeaponModel(w);
@@ -167,13 +226,14 @@ export class Player extends Actor {
       this.weaponObj = obj;
     }
     const a = this.equip.armor && GEAR[this.equip.armor.id];
-    const color = new THREE.Color(a?.tint ?? this.cls.color);
-    for (const m of this.armorMats) m.color.copy(color);
-    if (a?.helmet && this.head) {
-      const { root } = instantiate(a.helmet, 0.5);
-      const h = new THREE.Group(); h.add(root);
-      attachScaled(this, this.head, h, HELMET_POSE);
-      this.helmetObj = h;
+    if (a) {
+      const onArm = this.cls.kind === 'melee' && this.armL;
+      const bone = onArm ? this.armL : this.torso;
+      if (bone) {
+        const obj = makeShieldModel({ ...a, id: this.equip.armor.id });
+        attachScaled(this, bone, obj, onArm ? SHIELD_POSE.arm : SHIELD_POSE.back);
+        this.shieldObj = obj;
+      }
     }
   }
 
@@ -186,6 +246,7 @@ export class Player extends Actor {
       this.recalc(); this.hp = this.maxHp;
       game.ui.log(`Seviye atladın! Sv.${this.level}`, 'good');
       game.ui.floatText(this.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
+      game.world.emit(tmp.set(this.pos.x, 0.3, this.pos.z), { color: 0xffd24a, count: 50, speed: 3, up: 5, gravity: -4, life: 1.2, size: 0.3, spread: 0.8 });
     }
   }
 
@@ -194,6 +255,7 @@ export class Player extends Actor {
     n = Math.max(1, Math.round(n - this.def));
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, '-' + n, 'player');
+    game.world.emit(tmp.set(this.pos.x, 1.0, this.pos.z), { color: 0xff5a4a, count: 7, speed: 2.5, up: 2, life: 0.35, size: 0.22, spread: 0.3 });
     this.regenTimer = 5;
     if (this.hp <= 0) this.die(game);
   }
@@ -231,6 +293,7 @@ export class Player extends Actor {
     if (this.rollTimer > 0) {
       this.rollTimer -= dt;
       this.pos.addScaledVector(this.rollDir, PLAYER.rollSpeed * dt * Math.min(1, this.rollTimer * 4 + 0.3));
+      if (Math.random() < 0.6) game.world.emit(tmp.set(this.pos.x, 0.15, this.pos.z), { color: 0x8a7a5e, count: 1, speed: 0.8, up: 0.8, gravity: -1, life: 0.6, size: 0.45, spread: 0.3 });
       game.world.resolve(this.pos, this.radius);
       if (this.rollTimer <= 0) this.play('idle', 0.15);
       return;
@@ -317,10 +380,11 @@ export class Player extends Actor {
 export class Monster extends Actor {
   constructor(type, zone) {
     const def = MONSTERS[type];
-    super(def.model, def.size, def.anims);
+    super(def.model, def.size, def.anims, def.measure);
+    if (def.ghost) this.model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.75; o.castShadow = false; } });
     this.type = type; this.def = def; this.zone = zone;
     this.team = 'enemy';
-    this.radius = def.size * 0.35;
+    this.radius = def.size * (def.measure === 'height' ? 0.22 : 0.35);
     this.maxHp = def.hp; this.hp = def.hp;
     this.dmg = def.dmg; this.level = def.level;
     this.state = 'idle';
@@ -345,6 +409,7 @@ export class Monster extends Actor {
     if (this.dead) return;
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, crit ? n + '!' : String(n), this.team === 'ally' ? 'player' : crit ? 'crit' : 'enemy', this.def.size + (this.flyBase || 0));
+    game.world.emit(tmp.set(this.pos.x, this.flyBase + this.def.size * 0.5, this.pos.z), { color: crit ? 0xffd24a : 0xfff4d8, count: crit ? 16 : 8, speed: crit ? 4 : 3, up: 2.5, life: 0.35, size: crit ? 0.32 : 0.24, spread: 0.3 });
     // geri tepme
     if (attacker) {
       tmp.set(this.pos.x - attacker.pos.x, 0, this.pos.z - attacker.pos.z).normalize();
@@ -360,6 +425,7 @@ export class Monster extends Actor {
 
   die(game, killer) {
     this.dead = true; this.state = 'dead'; this.deathTimer = 2.5;
+    game.world.emit(tmp.set(this.pos.x, 0.4 + this.flyBase, this.pos.z), { color: 0x9a9184, count: 18, speed: 2.2, up: 1.2, gravity: -1, life: 0.9, size: 0.5, spread: this.def.size * 0.5 });
     this.hitPending = null;
     if (this.actions.death) this.play('death', 0.1);
     else { this.current?.fadeOut(0.2); this.dieSpin = true; }
