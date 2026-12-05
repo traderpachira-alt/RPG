@@ -76,7 +76,8 @@ export class Quests {
     this.prog = Math.min(this.q.n || 1, this.prog + n);
     if (this.prog >= (this.q.n || 1)) {
       this.status = 'ready';
-      this.game.ui.log(`Görev tamamlandı: ${this.q.title} — Yaşlı Bekçi'ye dön`, 'good');
+      this.game.ui.banner('Görev Tamamlandı', `${this.q.title} — ödül için ${NPC.name}'ye dön`, '');
+      navigator.vibrate?.(40);
       this.#drawMark();
       this.game.save();
     }
@@ -93,7 +94,7 @@ export class Quests {
   /* ---------- Metinler ---------- */
   goal(q = this.q) {
     if (q.kind === 'kill') return `${MONSTERS[q.type].name} öldür`;
-    if (q.kind === 'summon') return '☠ Ölü Dirilt ile iskelet çağır';
+    if (q.kind === 'summon') return 'Ölü Dirilt ile iskelet çağır';
     if (q.kind === 'build') return `${BUILDINGS[q.b].name} Sv.${q.n} yap (üste binaya yaklaş)`;
     if (q.kind === 'map') return `${MAPS[q.map].name} haritasına geç`;
     return '';
@@ -107,10 +108,10 @@ export class Quests {
   hudText() {
     if (this.status === 'end') return '<b>Tüm görevler tamam!</b> Üssünü geliştirmeye devam et';
     const q = this.q;
-    if (this.status === 'avail') return `<b>!</b> Üsteki <b>${NPC.name}</b> seni bekliyor`;
-    if (this.status === 'ready') return `<b>✓ ${esc(q.title)}</b> — ödül için ${NPC.name}'ye dön`;
+    if (this.status === 'avail') return `<b class="ok">!</b> Üsteki <b>${NPC.name}</b> seni bekliyor`;
+    if (this.status === 'ready') return `<b class="ok">✓ ${esc(q.title)}</b><br>Ödül için ${NPC.name}'ye dön`;
     const n = q.n || 1;
-    return `<b>${esc(q.title)}</b>: ${this.goal()}${n > 1 || q.kind === 'kill' ? ` <b>${this.prog}/${n}</b>` : ''}`;
+    return `<b>${esc(q.title)}</b><br>${this.goal()}${n > 1 || q.kind === 'kill' ? ` <b class="n">${this.prog}/${n}</b>` : ''}`;
   }
 
   /* ---------- Diyalog ---------- */
@@ -124,18 +125,18 @@ export class Quests {
     if (this.status === 'end') body = 'Ustamın intikamı alındı. Artık bu vadinin efendisi sensin, nekromant. Üssünü büyütmeye devam et.';
     else if (this.status === 'avail') {
       body = `<div class="qTitle">${esc(q.title)}</div><p>${esc(q.text)}</p><div class="qGoal">Hedef: ${this.goal()}${q.n > 1 ? ` (${q.n})` : ''}</div><div class="qRew">Ödül: ${this.rewardText(q.reward)}</div>`;
-      btn = '<button id="qAccept">Kabul et</button>';
+      btn = '<button class="btn" id="qAccept">Kabul et</button>';
     } else if (this.status === 'active') {
       body = `<div class="qTitle">${esc(q.title)}</div><p>Henüz bitmedi. ${this.goal()}${q.n > 1 ? ` — <b>${this.prog}/${q.n}</b>` : ''}.</p><div class="qRew">Ödül: ${this.rewardText(q.reward)}</div>`;
     } else {
       body = `<div class="qTitle">${esc(q.title)} ✓</div><p>Aferin. Ölüler sana boyun eğmeye başladı. Al bakalım, hak ettin.</p><div class="qRew">Ödül: ${this.rewardText(q.reward)}</div>`;
-      btn = '<button id="qDone">Ödülü al</button>';
+      btn = '<button class="btn" id="qDone">Ödülü al</button>';
     }
-    $('dlgBody').innerHTML = `<div class="npcName">${NPC.name}</div>${body}<div class="row">${btn}<button id="qClose">Kapat</button></div>`;
+    $('dlgBody').innerHTML = `<div class="npcName">${NPC.name}</div>${body}<div class="row">${btn}<button class="btn sec" id="qClose">Kapat</button></div>`;
     $('qClose').onclick = () => this.close();
     $('qAccept')?.addEventListener('click', () => {
       this.status = 'active'; this.prog = 0;
-      g.ui.log(`Yeni görev: ${q.title}`, 'loot');
+      g.ui.banner('Yeni Görev', q.title, 'soul');
       this.check();
       if (q.kind === 'map' && g.mapId === q.map) this.#step();
       this.#drawMark(); g.save();

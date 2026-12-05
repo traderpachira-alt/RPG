@@ -215,8 +215,7 @@ export class Player extends Actor {
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++;
       this.recalc(); this.hp = this.maxHp;
-      game.ui.log(`Seviye atladın! Sv.${this.level}`, 'good');
-      game.ui.floatText(this.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
+      game.onLevelUp?.(this.level);
       game.world.emit(tmp.set(this.pos.x, 0.3, this.pos.z), { color: 0xffd24a, count: 50, speed: 3, up: 5, gravity: -4, life: 1.2, size: 0.3, spread: 0.8 });
       for (const [id, sk] of Object.entries(SKILLS)) if (sk.lvl === this.level) game.onSkillUnlock(id);
     }
@@ -230,6 +229,7 @@ export class Player extends Actor {
     n = left;
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, '-' + n, 'player');
+    game.ui.hurt?.();
     game.world.emit(tmp.set(this.pos.x, 1.0, this.pos.z), { color: 0xff5a4a, count: 7, speed: 2.5, up: 2, life: 0.35, size: 0.22, spread: 0.3 });
     this.regenTimer = 5;
     if (this.hp <= 0) this.die(game);
@@ -238,11 +238,12 @@ export class Player extends Actor {
   die(game) {
     this.dead = true;
     this.play('death', 0.1);
-    game.ui.log('Öldün! Kampta yeniden doğacaksın…', 'bad');
     game.skills?.reset();
+    game.ui.showDeath?.(3.5);
     setTimeout(() => {
       this.dead = false; this.hp = this.maxHp; this.pos.copy(game.respawnPoint());
       this.play('idle', 0.1, true);
+      game.ui.hideDeath?.();
       game.onPlayerRespawn();
     }, 3500);
   }
@@ -604,7 +605,7 @@ export class Monster extends Actor {
 
 /* ======================= YERDEKİ EŞYA ======================= */
 export class Pickup {
-  constructor(id, qty, model) {
+  constructor(id, qty, model, beamColor = null) {
     this.id = id; this.qty = qty;
     this.root = model;
     this.t = Math.random() * 6;
@@ -613,10 +614,17 @@ export class Pickup {
     // Parlak işaret
     const glow = new THREE.Mesh(
       new THREE.CircleGeometry(0.35, 20),
-      new THREE.MeshBasicMaterial({ color: GEAR[id] ? 0xc77dff : id === 'stone' ? 0x6fd8ff : 0xffe28a, transparent: true, opacity: 0.45, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: beamColor ?? (id === 'stone' ? 0x6fd8ff : 0xffe28a), transparent: true, opacity: 0.45, depthWrite: false }),
     );
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03;
     this.root.add(glow);
+    // Ekipman: nadirlik renginde ışık sütunu
+    if (beamColor != null) {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 4.5, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: beamColor, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+      beam.position.y = 2.25; beam.renderOrder = 5;
+      this.root.add(beam); this.beam = beam;
+    }
     this.inner = this.root.children[0];
   }
   get pos() { return this.root.position; }
@@ -624,5 +632,6 @@ export class Pickup {
     this.t += dt; this.age += dt;
     this.inner.rotation.y += dt * 2;
     this.inner.position.y = 0.25 + Math.sin(this.t * 3) * 0.08;
+    if (this.beam) this.beam.material.opacity = 0.25 + Math.sin(this.t * 4) * 0.1;
   }
 }

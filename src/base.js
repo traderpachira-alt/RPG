@@ -183,14 +183,14 @@ export class Base {
       const cost = c ? RES.filter(([id]) => c[id]).map(([id, nm]) => `<span class="${inv.count(id) >= c[id] ? '' : 'no'}">${c[id]} ${nm}</span>`).join(' · ') +
         (c.req > 1 ? ` · <span class="${game.player.level >= c.req ? '' : 'no'}">Sv.${c.req}</span>` : '') : 'Tamamlandı';
       return `<div class="bRow ${k === focus ? 'focus' : ''}">
-        <div class="bIcon">${b.icon}</div>
-        <div class="bInfo"><div class="bName">${b.name} <span>Sv.${n}/${BUILD_MAX}</span></div>
+        <div class="bIcon"><svg class="ic"><use href="#${B_ICON[k]}"/></svg></div>
+        <div class="bInfo"><div class="bName">${b.name} <span class="pips">${Array.from({ length: BUILD_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></div>
           <div class="bEff">${b.effect(n)}</div>
           ${c ? `<div class="bNext">Sonraki: ${b.effect(n + 1)}</div>` : ''}
           <div class="bCost">${cost}</div></div>
         <button class="bUp" data-k="${k}" ${err ? 'disabled' : ''}>${c ? (n ? 'Geliştir' : 'İnşa Et') : '✓'}</button>
       </div>`;
-    }).join('') + `<div class="bRes">Elinde: ${inv.gold} Altın · ${inv.count('bone')} Kemik · ${inv.count('ore')} Maden · ${inv.count('stone')} ${ITEMS.stone.name}</div>`;
+    }).join('') + `<div class="bRes">Elinde: <b>${inv.gold}</b> Altın · <b>${inv.count('bone')}</b> Kemik · <b>${inv.count('ore')}</b> Maden · <b>${inv.count('stone')}</b> ${ITEMS.stone.name}</div>`;
     el.querySelectorAll('.bUp').forEach((btn) => btn.addEventListener('click', () => {
       if (this.upgrade(btn.dataset.k, game)) this.renderPanel(game, btn.dataset.k);
     }));
@@ -198,14 +198,16 @@ export class Base {
 }
 
 /** Dünyada asılı yazı etiketi */
+const B_ICON = { tower: 'i-tower', altar: 'i-altar', garden: 'i-grave', forge: 'i-hammer' };
+
 export function makeLabel(text, color = '#fff', scale = 1) {
   const cv = document.createElement('canvas');
   const ctx = cv.getContext('2d');
-  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.font = '700 30px Cinzel, Georgia, serif';
   const w = Math.ceil(ctx.measureText(text).width) + 28;
   cv.width = w; cv.height = 46;
-  ctx.font = 'bold 30px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(14,10,20,0.62)';
+  ctx.font = '700 30px Cinzel, Georgia, serif';
+  ctx.fillStyle = 'rgba(16,11,7,0.7)';
   ctx.beginPath(); ctx.roundRect(0, 0, w, 46, 12); ctx.fill();
   ctx.fillStyle = color; ctx.textBaseline = 'middle';
   ctx.fillText(text, 14, 24);

@@ -42,6 +42,19 @@ Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altı
 | Konuş / üs / geçit | Beliren mor tuş | E |
 | Envanter | 🎒 (sağ üst) | I / B / Tab |
 
+## Arayüz (UI/UX)
+
+Mobil ARPG düzeni temel alınarak tasarlandı; tüm çizimler özgün CSS/SVG'dir.
+
+- **Sağ alt:** büyük saldırı tuşu, etrafında yay şeklinde yetenekler (kilitliler "Sv.X" gösterir), dairesel bekleme süpürmesi + saniye sayacı, hazır olunca parlama. Kırmızı **can küresi** (kemik kalkanı aktifken üstünde ışıltı) ve iksir tuşu.
+- **Sol üst:** karakter madalyonu (canlı 3D portre + seviye elması), aktif etkiler, katlanabilir görev takibi, ganimet akışı (nadirlik renkli).
+- **Sağ üst:** altın, çanta (yeni ekipman noktası), tam ekran, dönen mini harita.
+- **Üst orta:** hedef çerçevesi (gecikmeli hasar şeridi). **Alt kenar:** TP çubuğu.
+- **Başlıklar:** seviye atlama / yeni yetenek, bölgeye giriş, görev; düşük canda kırmızı kenar, hasar alınca titreşim, ölüm ekranı.
+- **Envanter:** karakter bebeği + ekipman slotları, istatistik tablosu, nadirlik çerçeveleri (Sıradan / Büyülü / Nadir / Efsanevi), daha iyi eşyada ▲ işareti, kuşanılanla karşılaştırmalı eşya kartı.
+- **Diyalog:** NPC portreli alt çekmece. **Üs paneli:** bina ikonları ve seviye noktaları.
+- Yerdeki ekipman nadirlik renginde ışık sütunu yayar. Başlık yazı tipi: Cinzel (OFL).
+
 ## Tarayıcıda oyna
 **https://traderpachira-alt.github.io/RPG/** — her push'ta GitHub Actions ile otomatik yayınlanır (`.github/workflows/pages.yml`).
 

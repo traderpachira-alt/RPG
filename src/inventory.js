@@ -66,3 +66,26 @@ export class Inventory {
 
   takeSlot(i) { const s = this.slots[i]; this.slots[i] = null; this.onChange(); return s; }
 }
+
+/* ---- Nadirlik (güçlendirme seviyesine göre) ---- */
+export const RARITY = [
+  { name: 'Sıradan', color: 0xddd4c2 },
+  { name: 'Büyülü', color: 0x7aa6ff },
+  { name: 'Nadir', color: 0xf4d04a },
+  { name: 'Efsanevi', color: 0xff8f33 },
+];
+/** 0: +0 · 1: +1..3 · 2: +4..6 · 3: +7..9 */
+export function rarity(plus = 0) { return plus >= 7 ? 3 : plus >= 4 ? 2 : plus >= 1 ? 1 : 0; }
+
+/** Ekipmanın toplam statları (karşılaştırma için) */
+export function gearStats(it, UPGRADE) {
+  if (!it) return { atk: 0, hp: 0, def: 0, crit: 0, cdr: 0, summon: 0 };
+  const g = GEAR[it.id], p = it.plus || 0;
+  return {
+    atk: g.slot === 'weapon' ? (g.atk || 0) + p * UPGRADE.atk : 0,
+    hp: (g.hp || 0) + (g.slot !== 'weapon' ? p * UPGRADE.hp : 0),
+    def: (g.def || 0) + (g.slot === 'armor' ? p * UPGRADE.def : 0),
+    crit: g.crit || 0, cdr: g.cdr || 0, summon: g.summon || 0,
+  };
+}
+export const gearScore = (s) => s.atk * 3 + s.hp * 0.5 + s.def * 6 + s.crit * 200 + s.cdr * 150 + s.summon * 25;

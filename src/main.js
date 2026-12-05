@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cinzel/700.css';
+import '@fontsource/cinzel/900.css';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
 import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPC, BUILDINGS } from './config.js';
 import { makeStaff, setRobe } from './necro.js';
@@ -22,9 +25,9 @@ function gearModel(id, size) {
   return instantiate(def.model, size, { tint: def.tint }).root;
 }
 import { Player, Monster, Pickup, dist2D } from './entities.js';
-import { Inventory, itemDef, isGear } from './inventory.js';
+import { Inventory, itemDef, isGear, rarity, RARITY } from './inventory.js';
 import { Input } from './input.js';
-import { UI } from './ui.js';
+import { UI, icon, SKILL_ICON } from './ui.js';
 import { Base } from './base.js';
 import { Quests } from './quests.js';
 import { Skills } from './skills.js';
@@ -116,29 +119,62 @@ class Game {
     return pl;
   }
 
-  /** Başlangıç ekranı için karakter portresi */
-  heroPortrait() {
-    const W = 300, H = 360;
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setSize(W, H); r.setPixelRatio(1); r.outputColorSpace = THREE.SRGBColorSpace;
-    const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight(0xe8dcff, 0x2a2030, 2.2));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(2, 3, 4); sc.add(key);
-    const rim = new THREE.DirectionalLight(0x7dffb0, 2.5); rim.position.set(-3, 2, -3); sc.add(rim);
-    const p = this.player;
-    const parent = p.root.parent;
-    sc.add(p.root);
-    p.root.rotation.y = 0.45;
-    p.play('idle', 0); p.mixer.update(0.3);
-    p.root.updateMatrixWorld(true);
-    const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 50);
-    cam.position.set(0.1, 1.25, 3.5); cam.lookAt(0, 0.98, 0);
+  /** Tek bir yardımcı renderer ile model portresi çeker (yüz / tam boy) */
+  snapshot(root, W, H, camPos, look, fov = 30) {
+    if (!this.snapR) {
+      this.snapR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      this.snapR.setPixelRatio(1); this.snapR.outputColorSpace = THREE.SRGBColorSpace;
+      const sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xe8dcff, 0x2a2030, 2.2));
+      const key = new THREE.DirectionalLight(0xfff0d8, 1.7); key.position.set(2, 3, 4); sc.add(key);
+      const rim = new THREE.DirectionalLight(0x7dffb0, 2.5); rim.position.set(-3, 2, -3); sc.add(rim);
+      this.snapScene = sc;
+    }
+    const r = this.snapR, sc = this.snapScene;
+    r.setSize(W, H);
+    const parent = root.parent;
+    sc.add(root);
+    root.updateMatrixWorld(true);
+    const cam = new THREE.PerspectiveCamera(fov, W / H, 0.05, 50);
+    cam.position.copy(camPos); cam.lookAt(look);
     r.render(sc, cam);
     const url = r.domElement.toDataURL();
-    sc.remove(p.root); if (parent) parent.add(p.root);
-    p.root.rotation.y = 0;
-    r.dispose(); r.forceContextLoss?.();
+    sc.remove(root); if (parent) parent.add(root);
     return url;
+  }
+
+  /** Modeli kutusuna göre kadrajlar. part: 'face' (baş) | 'body' (tam boy) */
+  framePortrait(root, W, H, part, side = 0.12, fov = 30) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root), h = box.max.y - box.min.y;
+    const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    const span = part === 'face' ? h * 0.5 : h * 1.2;
+    const lookY = part === 'face' ? box.min.y + h * 0.7 : box.min.y + h * 0.5;
+    const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2)) + (part === 'face' ? 0.4 : 0.3);
+    return this.snapshot(root, W, H, new THREE.Vector3(cx + dist * side, lookY + h * (part === 'face' ? 0.03 : 0.08), cz + dist), new THREE.Vector3(cx, lookY, cz), fov);
+  }
+
+  /** Oyuncu portreleri: başlangıç kartı, HUD madalyonu, envanter bebeği */
+  heroPortrait(kind = 'card') {
+    const p = this.player;
+    const rot = p.root.rotation.y, pos = p.pos.clone();
+    p.root.rotation.y = kind === 'face' ? 0.3 : 0.45; p.root.position.set(0, 0, 0);
+    p.play('idle', 0); p.mixer.update(0.3);
+    const url = kind === 'face' ? this.framePortrait(p.root, 128, 128, 'face') : kind === 'body' ? this.framePortrait(p.root, 220, 300, 'body') : this.framePortrait(p.root, 300, 360, 'body');
+    p.root.rotation.y = rot; p.root.position.copy(pos);
+    return url;
+  }
+
+  npcPortrait() {
+    const { root, model, clips } = instantiate(NPC.model, 1.85, { measure: 'height' });
+    root.rotation.y = -0.35;
+    const idle = clips.find((c) => /idle/i.test(c.name));
+    if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.3); }
+    return this.framePortrait(root, 160, 160, 'face', -0.12);
+  }
+
+  refreshPortraits() {
+    this.ui.setPortraits({ face: this.heroPortrait('face'), body: this.heroPortrait('body') });
   }
 
   /** save: kayıtlı oyun ya da null (yeni oyun) */
@@ -160,6 +196,8 @@ class Game {
     $('btnFull').addEventListener('click', () => this.fullscreen());
     $('baseClose').addEventListener('click', () => this.closeBase());
     this.ui.refreshSkills(true);
+    this.ui.setPortraits({ npc: this.npcPortrait() });
+    this.refreshPortraits();
     this.ui.log(save ? 'Hoş geldin, nekromant. Kaldığın yerden devam.' : 'Nekromant uyandı. Kamp ateşinin yanındaki Yaşlı Bekçi ile konuş.', 'loot');
     this.clock = new THREE.Clock();
     this.saveTimer = 20;
@@ -212,9 +250,14 @@ class Game {
   }
 
   onSkillUnlock(id) {
-    const s = SKILLS[id];
-    this.ui.log(`Yeni yetenek: ${s.icon} ${s.name}! (${s.key})`, 'good');
     this.ui.refreshSkills(false, id);
+  }
+
+  onLevelUp(lvl) {
+    const sk = Object.values(SKILLS).find((k) => k.lvl === lvl);
+    this.ui.banner(`Seviye ${lvl}`, sk ? `Yeni yetenek: ${sk.name}` : 'Güç damarlarında akıyor', '', 'lvl');
+    this.ui.floatText(this.player.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
+    navigator.vibrate?.([30, 30, 60]);
   }
 
   /* ---------------- Haritalar ---------------- */
@@ -263,6 +306,8 @@ class Game {
     this.camCur = this.camDist;
     this.updateCamera(0, true);
     this.ui.setMap(map);
+    if (this.started && this.lastBannerMap !== id) this.ui.banner(map.name, map.base ? 'Üs · Güvenli bölge' : `Yaratıklar Sv.${Math.min(...map.zones.map((z) => MONSTERS[z.type].level))}–${Math.max(...map.zones.map((z) => MONSTERS[z.type].level))}`, 'soul');
+    this.lastBannerMap = id;
     this.save();
   }
 
@@ -274,7 +319,6 @@ class Game {
     $('fade').classList.add('on');
     setTimeout(() => {
       this.enterMap(portal.to, portal.arrive);
-      this.ui.log(`${MAPS[portal.to].name}`, 'loot');
       setTimeout(() => { $('fade').classList.remove('on'); this.traveling = false; }, 120);
     }, 380);
   }
@@ -285,12 +329,12 @@ class Game {
     if (this.player.dead) return null;
     if (this.quests.near(pos)) {
       const st = this.quests.status;
-      return { kind: 'npc', label: st === 'ready' ? '✓ Görevi teslim et' : st === 'avail' ? '❗ Konuş' : '💬 Konuş' };
+      return { kind: 'npc', label: st === 'ready' ? 'Teslim et' : 'Konuş' };
     }
     const b = this.world.map.base ? this.base.nearest(pos) : null;
-    if (b) return { kind: 'build', key: b, label: `⚒ ${BUILDINGS[b].name}` };
+    if (b) return { kind: 'build', key: b, label: BUILDINGS[b].name };
     for (const pt of this.world.portals) {
-      if (Math.hypot(pos.x - pt.x, pos.z - pt.z) < 6.2) return { kind: 'portal', pt, label: `🌀 ${MAPS[pt.to].name}${this.player.level < pt.req ? ` (Sv.${pt.req})` : ''}` };
+      if (Math.hypot(pos.x - pt.x, pos.z - pt.z) < 6.2) return { kind: 'portal', pt, label: `${MAPS[pt.to].name}${this.player.level < pt.req ? ` · Sv.${pt.req}` : ''}` };
     }
     return null;
   }
@@ -364,7 +408,7 @@ class Game {
     g.position.copy(pos);
     g.position.y = 0;
     this.scene.add(g);
-    const pk = new Pickup(id, qty, g);
+    const pk = new Pickup(id, qty, g, gear ? RARITY[rarity(plus)].color : null);
     pk.plus = plus;
     this.pickups.push(pk);
     return pk;
@@ -575,6 +619,7 @@ class Game {
   onGearChanged() {
     this.player.recalc();
     this.player.refreshVisuals();
+    if (this.started) this.refreshPortraits();
     this.inventory.onChange();
   }
 
@@ -836,8 +881,7 @@ class Game {
       if (d < 0.8) {
         const left = this.inventory.add(pk.id, pk.qty, pk.plus);
         if (left > 0) { pk.qty = left; this.ui.log('Envanter dolu!', 'bad'); continue; }
-        const def = itemDef(pk.id);
-        this.ui.log(isGear(pk.id) ? `Ekipman: ${this.gearName(pk)}` : `+${pk.qty} ${def.name}`, 'loot');
+        this.ui.loot(pk.id, pk.qty, pk.plus);
         this.scene.remove(pk.root);
         this.pickups.splice(i, 1);
       }
@@ -901,14 +945,14 @@ game.load().then(() => {
   // Nekromant tanıtım kartı
   const c = CLASSES.necro;
   const save = readSave();
-  const skills = Object.values(SKILLS).map((k) => `<b>${k.icon} ${k.name}</b>${k.lvl > 1 ? ` <i>(Sv.${k.lvl})</i>` : ''}`).join(' · ');
+  const skills = Object.entries(SKILLS).map(([id, k]) => `<div class="cSkill" title="${k.name}">${icon(SKILL_ICON[id])}<span>${k.name}</span>${k.lvl > 1 ? `<i>Sv.${k.lvl}</i>` : ''}</div>`).join('');
   $('classCards').innerHTML = `
     <div class="heroCard">
       <img src="${game.heroPortrait()}" alt="">
       <div>
-        <div class="cName">${c.icon} ${c.name}</div>
+        <div class="cName">${icon('i-skull')} ${c.name}</div>
         <div class="cDesc">${c.desc}</div>
-        <div class="cSkills"><b>⚔ Ruh Büyüsü</b> · ${skills}</div>
+        <div class="cSkills">${skills}</div>
         <div class="startBtns">
           ${save ? `<button id="btnStart">Devam Et · Sv.${save.lvl} ${MAPS[save.map]?.name ?? ''}</button><button id="btnNew">Yeni Oyun</button>` : '<button id="btnStart">Başla</button>'}
         </div>
