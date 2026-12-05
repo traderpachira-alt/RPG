@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ITEMS, ZONES, MONSTERS, CAPTURE, PLAYER, WORLD_SIZE, GEAR, CLASSES, SLOT_NAMES, UPGRADE } from './config.js';
+import { ITEMS, ZONES, MONSTERS, CAPTURE, PLAYER, WORLD_SIZE, GEAR, CLASSES, SLOT_NAMES, UPGRADE, SUMMON } from './config.js';
 import { INV_SLOTS, itemDef, isGear } from './inventory.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +85,8 @@ export class UI {
     $('plXp').style.width = (p.xp / p.xpNext * 100) + '%';
     $('plLevel').textContent = 'Sv.' + p.level;
     $('plName').textContent = p.cls.name;
-    $('allyCmds').classList.toggle('hidden', game.allies.length === 0);
+    $('allyCmds').classList.toggle('hidden', game.followers().length === 0);
+    $('summonCount').textContent = `${game.minions.length}/${game.summonLimit()}`;
     $('goldTxt').textContent = inv.gold;
     $('stoneCount').textContent = inv.count('stone');
     $('potionCount').textContent = inv.count('potion');
@@ -116,6 +117,7 @@ export class UI {
     cd('btnRoll', p.rollCd, PLAYER.rollCd);
     cd('btnPotion', p.potionCd, PLAYER.potionCd);
     cd('btnCapture', p.captureCd, PLAYER.captureCd);
+    cd('btnSummon', p.summonCd, SUMMON.cd);
 
     // Dost listesi
     const key = game.allies.map((a) => a.type + a.level).join(',');
@@ -206,7 +208,7 @@ export class UI {
     }).join('');
     const [d0, d1] = p.dmgRange;
     $('statBox').innerHTML = `<b>${p.cls.name}</b> Sv.${p.level}<br>Hasar: <b>${d0}-${d1}</b><br>Can: <b>${p.maxHp}</b> · Savunma: <b>${Math.floor(p.def)}</b><br>Kritik: <b>%${Math.round(p.crit * 100)}</b>` +
-      (p.capBonus ? `<br>Yakalama: <b>+%${Math.round(p.capBonus * 100)}</b>` : '') + `<br>Dostlar: <b>${game.allies.length}/${PLAYER.maxAllies}</b>`;
+      (p.capBonus ? `<br>Yakalama: <b>+%${Math.round(p.capBonus * 100)}</b>` : '') + `<br>Dostlar: <b>${game.allies.length}/${PLAYER.maxAllies}</b> · İskelet: <b>${game.minions.length}/${game.summonLimit()}</b>`;
     $('equipSlots').querySelectorAll('.eqSlot').forEach((el) => el.addEventListener('pointerdown', (e) => {
       e.stopPropagation(); this.sel = { where: 'eq', slot: el.dataset.slot }; this.renderInventory(game);
     }));
@@ -240,7 +242,8 @@ export class UI {
     if (def.def) lines.push(`Savunma +${Math.floor(def.def + plus * UPGRADE.def)}`);
     if (def.crit) lines.push(`Kritik +%${Math.round(def.crit * 100)}`);
     if (def.cap) lines.push(`Yakalama şansı +%${Math.round(def.cap * 100)}`);
-    const req = [def.cls ? CLASSES[def.cls].name : 'Tüm sınıflar', `Sv.${def.lvl}`].join(' · ');
+    if (def.summon) lines.push(`İskelet sınırı +${def.summon}`);
+    const req = `Sv.${def.lvl}`;
     const err = game.canEquip(it.id);
     let html = `<h4>${esc(game.gearName(it))}</h4><div>${SLOT_NAMES[def.slot]} · ${req}</div><div>${lines.join('<br>')}</div>`;
     if (err && sel.where === 'inv') html += `<div class="bad">${esc(err)}</div>`;

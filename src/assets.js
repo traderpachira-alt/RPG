@@ -81,7 +81,7 @@ export function instantiate(path, size, { measure = 'max', tint = null, recolor 
       const one = (m) => {
         const c = m.clone();
         if (col) c.color.multiply(col);
-        if (recolor && c.map) c.map = recolorMap(c.map, recolor);
+        if (recolor && c.map) { baseMaps.set(c, c.map); c.map = recolorMap(c.map, recolor); }
         return c;
       };
       o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
@@ -106,12 +106,12 @@ export function instantiate(path, size, { measure = 'max', tint = null, recolor 
   return { root, model, clips: gltf.animations };
 }
 
-// Palet dokusunda belirli renk tonlarını değiştirir (ör. büyücü: yeşil kıyafet → mor)
-const RECOLORS = {
-  // [tonAralığıMin, max, yeniTon, doygunlukÇarpanı] (ton 0..1)
-  mage: [[0.2, 0.5, 0.75, 1.1], [0.03, 0.12, 0.68, 0.55, 0.45]],
-};
+// Palet dokusunu yeniden boyama. Fonksiyon (x, y, hsl) alır, hsl'i değiştirip true döndürürse piksel güncellenir.
+// x,y: doku pikseli (Kenney paletinde her renk ailesi 32 piksellik bir sütundur)
+const RECOLORS = {};
+export function registerRecolor(key, fn) { RECOLORS[key] = fn; }
 const recolorCache = new Map();
+const baseMaps = new WeakMap(); // materyal → boyanmamış özgün doku
 function recolorMap(tex, key) {
   const ck = tex.uuid + key;
   if (recolorCache.has(ck)) return recolorCache.get(ck);
@@ -122,15 +122,14 @@ function recolorMap(tex, key) {
   ctx.drawImage(img, 0, 0);
   const data = ctx.getImageData(0, 0, cv.width, cv.height);
   const d = data.data, c = new THREE.Color(), hsl = {};
+  const fn = RECOLORS[key];
   for (let i = 0; i < d.length; i += 4) {
+    const px = (i / 4) % cv.width, py = Math.floor(i / 4 / cv.width);
     c.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
     c.getHSL(hsl);
-    for (const [a, b, h, sm, lMax] of RECOLORS[key]) {
-      if (hsl.h >= a && hsl.h <= b && hsl.s > 0.2 && (lMax == null || hsl.l < lMax)) {
-        c.setHSL(h, Math.min(1, hsl.s * sm), hsl.l);
-        d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255;
-        break;
-      }
+    if (fn(px, py, hsl)) {
+      c.setHSL(hsl.h, Math.min(1, Math.max(0, hsl.s)), Math.min(1, Math.max(0, hsl.l)));
+      d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255;
     }
   }
   ctx.putImageData(data, 0, 0);
@@ -139,6 +138,19 @@ function recolorMap(tex, key) {
   t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
   recolorCache.set(ck, t);
   return t;
+}
+
+/** Bir modelin dokusunu sonradan yeniden boyar (ör. cübbe değişimi) */
+export function applyRecolor(root, key) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const one = (m) => {
+      if (!baseMaps.has(m)) baseMaps.set(m, m.map);
+      const base = baseMaps.get(m);
+      if (base) { m.map = recolorMap(base, key); m.needsUpdate = true; }
+    };
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(one);
+  });
 }
 
 // Skinned mesh'ler için kemik pozisyonlarını hesaba katan sınır kutusu
@@ -175,7 +187,7 @@ export function findClip(clips, suffix) {
 }
 
 /** Eşya modellerinden envanter ikonları üretir (dataURL). */
-export function makeIcons(itemDefs) {
+export function makeIcons(itemDefs, build = null) {
   const size = 96;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(size, size);
@@ -188,7 +200,7 @@ export function makeIcons(itemDefs) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
   const icons = {};
   for (const [id, def] of Object.entries(itemDefs)) {
-    const { root } = instantiate(def.model, 1, { tint: def.tint });
+    const root = build ? build(id) : instantiate(def.model, 1, { tint: def.tint }).root;
     root.rotation.set(0.35, -0.6, 0.15);
     scene.add(root);
     const box = new THREE.Box3().setFromObject(root);

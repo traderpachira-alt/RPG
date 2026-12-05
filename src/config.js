@@ -18,6 +18,12 @@ const PET = { idle: 'idle', walk: 'walk', run: 'run', attack: 'eat', death: null
 
 // size: hedef boy (metre), anims: model içindeki klip isimleri
 export const MONSTERS = {
+  // Nekromantın dirilttiği iskelet (statları SUMMON ile seviyeye göre ayarlanır)
+  minion: {
+    name: 'İskelet Asker', model: 'k/graveyard/character-skeleton.glb', size: 1.6, level: 1, measure: 'height', summon: true,
+    weapon: 'k/mini-dungeon/weapon-sword.glb', tint: 0xcfffe0,
+    hp: 55, dmg: 7, speed: 4.4, atkRange: 1.6, atkCd: 1.05, xp: 0, anims: HUMANOID, gear: 0, drops: [],
+  },
   bee: {
     name: 'Arı', model: 'k/cube-pets/animal-bee.glb', size: 1.1, level: 1, fly: 0.9,
     hp: 40, dmg: 4, speed: 3.6, atkRange: 1.3, atkCd: 1.2, xp: 10, anims: PET,
@@ -34,7 +40,7 @@ export const MONSTERS = {
     gear: 0.1, drops: [['coin', 3, 7, 0.9], ['bone', 1, 1, 0.45], ['ore', 1, 1, 0.3], ['stone', 1, 1, 0.18]],
   },
   skeleton: {
-    name: 'İskelet', model: 'k/graveyard/character-skeleton.glb', size: 1.8, level: 4, measure: 'height',
+    name: 'İskelet', model: 'k/graveyard/character-skeleton.glb', size: 1.8, level: 4, measure: 'height', weapon: 'k/mini-dungeon/weapon-sword.glb',
     hp: 95, dmg: 10, speed: 3.4, atkRange: 1.6, atkCd: 1.2, xp: 32, anims: HUMANOID,
     gear: 0.12, drops: [['coin', 4, 9, 0.9], ['bone', 1, 3, 0.7], ['potion', 1, 1, 0.25], ['stone', 1, 1, 0.2]],
   },
@@ -44,7 +50,7 @@ export const MONSTERS = {
     gear: 0.14, drops: [['coin', 5, 11, 0.95], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.4], ['stone', 1, 2, 0.25]],
   },
   orc: {
-    name: 'Ork', model: 'k/mini-dungeon/character-orc.glb', size: 2.0, level: 6, measure: 'height',
+    name: 'Ork', model: 'k/mini-dungeon/character-orc.glb', size: 2.0, level: 6, measure: 'height', weapon: 'k/mini-arena/weapon-spear.glb',
     hp: 175, dmg: 14, speed: 3.8, atkRange: 1.8, atkCd: 1.3, xp: 58, anims: HUMANOID,
     gear: 0.18, drops: [['coin', 8, 16, 1], ['bone', 1, 2, 0.5], ['ore', 1, 2, 0.55], ['potion', 1, 1, 0.3], ['stone', 1, 2, 0.28]],
   },
@@ -76,7 +82,7 @@ export const ZONES = [
 export const PLAYER = {
   atkArc: Math.PI * 0.7,
   speed: 5.2, rollSpeed: 12, rollTime: 0.42, rollCd: 2.5, potionHeal: 40, potionCd: 3,
-  captureRange: 5, captureCd: 1.5, maxAllies: 3,
+  captureRange: 6, captureCd: 1.5, maxAllies: 3,
 };
 
 // Yakalama: can %30 altına düşünce aktif. Şans = 25% (eşikte) → 90% (neredeyse ölü)
@@ -111,44 +117,44 @@ export const NATURE = [
   { model: N + 'mushroom_tanGroup.glb', size: 2, count: 40 },
 ];
 
-/* ======================= SINIFLAR ======================= */
-// kind: melee (yakın, yay şeklinde alan), arrow (tek hedef ok), orb (alan hasarlı büyü)
+/* ======================= KARAKTER ======================= */
+// Tek karakter: Nekromant. Uzaktan ruh büyüsü atar (alan hasarı), yerden iskelet asker diriltir.
 export const CLASSES = {
-  warrior: {
-    name: 'Savaşçı', icon: '⚔', kind: 'melee', hp: 150, dmg: [14, 20], range: 2.4, cd: 0.55,
-    desc: 'Yakın dövüş ustası. Yüksek can, önündeki tüm düşmanlara vurur.',
-    model: 'k/mini-arena/character-soldier.glb', weapon: 'sword_iron', armor: 'armor_leather',
-  },
-  archer: {
-    name: 'Okçu', icon: '➶', kind: 'arrow', hp: 110, dmg: [12, 17], range: 13, cd: 0.6, projSpeed: 30,
-    desc: 'Uzaktan hızlı oklar atar. Düşmanlar yanına gelmeden onları zayıflatır.',
-    model: 'k/mini-forest/character-archer.glb', weapon: 'bow_wood', armor: 'armor_leather',
-  },
-  mage: {
-    name: 'Büyücü', icon: '✦', kind: 'orb', hp: 95, dmg: [16, 23], range: 12, cd: 0.9, projSpeed: 17, aoe: 2.4,
-    desc: 'Patlayan büyü küreleri fırlatır, gruplara alan hasarı verir. Canı düşüktür.',
-    model: 'k/graveyard/character-keeper.glb', recolor: 'mage', weapon: 'staff_apprentice', armor: 'armor_leather',
+  necro: {
+    name: 'Nekromant', icon: '☠', kind: 'orb', hp: 120, dmg: [15, 21], range: 12, cd: 0.75, projSpeed: 19, aoe: 2.2,
+    desc: 'Ölülerin efendisi. Ruh büyüsüyle uzaktan saldırır, yerden iskelet askerler diriltir ve yaraladığı yaratıkların ruhunu Ruh Taşı ile kendine bağlar.',
+    model: 'k/graveyard/character-vampire.glb', weapon: 'staff_bone', armor: 'robe_novice',
   },
 };
 
-/* ======================= EKİPMAN ======================= */
-// slot: weapon | armor | accessory · cls: yalnızca o sınıf kullanabilir · lvl: gereken seviye
-// atk: eklenen hasar · hp: eklenen can · def: gelen hasardan düşülen · crit: kritik şansı · cap: yakalama şansı bonusu
-export const GEAR = {
-  sword_iron:       { name: 'Demir Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 1, atk: 0,  model: 'k/mini-dungeon/weapon-sword.glb', price: 10 },
-  sword_big:        { name: 'Savaş Kılıcı',   slot: 'weapon', cls: 'warrior', lvl: 3, atk: 7,  model: 'k/mini-arena/weapon-sword.glb', big: true, price: 40 },
-  sword_gold:       { name: 'Altın Kılıç',    slot: 'weapon', cls: 'warrior', lvl: 6, atk: 15, model: 'k/mini-arena/weapon-sword.glb', big: true, tint: 0xffc93c, price: 120 },
-  bow_wood:         { name: 'Tahta Yay',      slot: 'weapon', cls: 'archer',  lvl: 1, atk: 0,  model: 'k/mini-forest/weapon-bow.glb', price: 10 },
-  bow_gold:         { name: 'Altın Yay',      slot: 'weapon', cls: 'archer',  lvl: 5, atk: 12, model: 'k/mini-forest/weapon-bow.glb', tint: 0xffc93c, price: 100 },
-  staff_apprentice: { name: 'Çırak Asası',    slot: 'weapon', cls: 'mage',    lvl: 1, atk: 0,  model: 'k/tower-defense/detail-crystal.glb', staff: 0x7fd6ff, price: 10 },
-  staff_crystal:    { name: 'Kristal Asa',    slot: 'weapon', cls: 'mage',    lvl: 5, atk: 13, model: 'k/tower-defense/detail-crystal.glb', staff: 0xff7ad9, price: 100 },
-  armor_leather:    { name: 'Tahta Kalkan',   slot: 'armor', lvl: 1, hp: 15, def: 1, model: 'k/mini-dungeon/shield-round.glb', price: 10 },
-  armor_metal:      { name: 'Demir Kalkan',   slot: 'armor', lvl: 3, hp: 40, def: 3, model: 'k/mini-dungeon/shield-rectangle.glb', price: 50 },
-  armor_gold:       { name: 'Altın Kalkan',   slot: 'armor', lvl: 6, hp: 75, def: 5, model: 'k/mini-dungeon/shield-rectangle.glb', tint: 0xffc93c, price: 140 },
-  ring_silver:      { name: 'Şans Yıldızı',   slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'k/platformer/star.glb', tint: 0xdfe8f0, price: 35 },
-  necklace_soul:    { name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cap: 0.12, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
+// Ölü Dirilt: yerden iskelet asker çağırma
+export const SUMMON = {
+  cd: 7,            // bekleme (sn)
+  life: 45,         // iskeletin ömrü (sn)
+  rise: 1.1,        // topraktan çıkış süresi (sn)
+  max: (lvl) => Math.min(5, 2 + Math.floor((lvl - 1) / 3)), // aynı anda en fazla
+  perCast: (lvl) => (lvl >= 5 ? 2 : 1),
+  hp: (lvl) => 55 + (lvl - 1) * 16,
+  dmg: (lvl) => 7 + Math.round((lvl - 1) * 2.2),
 };
-export const SLOT_NAMES = { weapon: 'Silah', armor: 'Kalkan', accessory: 'Takı' };
+
+/* ======================= EKİPMAN ======================= */
+// slot: weapon | armor | accessory · lvl: gereken seviye
+// atk: eklenen hasar · hp: eklenen can · def: gelen hasardan düşülen · crit: kritik şansı · cap: yakalama şansı bonusu
+// summon: aynı anda diriltilebilecek ek iskelet · staff: büyü rengi · robe: cübbe renk şeması (necro.js)
+export const GEAR = {
+  staff_bone:   { name: 'Kemik Asa',      slot: 'weapon', lvl: 1, atk: 0,  staff: 0x6dff9a, price: 10 },
+  staff_soul:   { name: 'Ruh Asası',      slot: 'weapon', lvl: 3, atk: 6,  staff: 0x6fe6ff, wood: 0x2c2a3a, price: 45 },
+  staff_grave:  { name: 'Mezar Asası',    slot: 'weapon', lvl: 5, atk: 12, staff: 0xb388ff, wood: 0x241a2e, crystal: true, price: 100 },
+  staff_lich:   { name: 'Lich Asası',     slot: 'weapon', lvl: 8, atk: 20, staff: 0xff5a6a, wood: 0x1a1012, skull: 0xffd36a, crystal: true, price: 200 },
+  robe_novice:  { name: 'Çırak Cübbesi',  slot: 'armor', lvl: 1, hp: 15, def: 1, robe: 'novice', price: 10 },
+  robe_shadow:  { name: 'Gölge Cübbesi',  slot: 'armor', lvl: 4, hp: 45, def: 3, robe: 'shadow', price: 70 },
+  robe_blood:   { name: 'Kan Cübbesi',    slot: 'armor', lvl: 7, hp: 80, def: 5, robe: 'blood', price: 160 },
+  ring_silver:  { name: 'Şans Yıldızı',   slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'k/platformer/star.glb', tint: 0xdfe8f0, price: 35 },
+  necklace_soul:{ name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cap: 0.12, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
+  amulet_bone:  { name: 'Kemik Muska',    slot: 'accessory', lvl: 4, hp: 10, summon: 1, model: 'k/food/fish-bones.glb', tint: 0xfff4d6, price: 80 },
+};
+export const SLOT_NAMES = { weapon: 'Silah', armor: 'Cübbe', accessory: 'Takı' };
 
 // Güçlendirme (Metin2 tarzı +0 → +9). Başarısızlıkta malzeme gider, eşya korunur.
 export const UPGRADE = {

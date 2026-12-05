@@ -3,17 +3,17 @@
 Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** ve **iki başparmakla** oynanan RPG prototipi.
 
 ## Oynanış
-- Başlangıçta **sınıf** seçilir:
-  - **Savaşçı**: yakın dövüş, yüksek can, önündeki tüm düşmanlara vurur.
-  - **Okçu**: uzaktan ok atar (13 m).
-  - **Büyücü**: patlayan büyü küresiyle alan hasarı verir (12 m), canı düşük.
+- Tek karakter: **Nekromant** (kapüşonlu, parlayan gözlü, kafatası asalı ölü çağırıcı).
+  - **Ruh Büyüsü** (⚔): asanın ucundan güdümlü ruh küresi atar, çarptığı yerde alan hasarı verir (12 m).
+  - **Ölü Dirilt** (☠): yerde mezar çemberi açar, topraktan **iskelet asker** yükselir. İskeletler 45 sn yaşar, hedefine saldırır, seni takip eder. Aynı anda en fazla 2 (seviyeyle 5'e kadar çıkar); sınırdayken yeni dirilen en eskisinin yerini alır. Sv.5'ten itibaren tek seferde 2 iskelet.
+  - **Ruh Bağla** (◈): yaralı yaratığın ruhunu Ruh Taşı ile kalıcı dost yapar.
 - Haritada **spawn bölgeleri** var (yerdeki halkalar). Yaratıklar bölgelerinde dolaşıp bekler; sen ya da dostun bölgeye girince **bütün grup saldırır** (Metin2 tarzı). Bölgeden uzaklaşırsan geri dönüp iyileşirler. Ölen/yakalanan yaratıklar bir süre sonra yeniden doğar.
 - Yerde ve yaratıklardan düşen **eşyalar** üzerinden geçince otomatik toplanır: Altın, Can İksiri, **Ruh Taşı**, Kemik, Maden.
 - **Yakalama:** Yaratığın canı **%30 altına** düşünce yakalanabilir olur (can barı mavi parlar, ◈ tuşu yanar). Her deneme **1 Ruh Taşı** harcar. Başarı şansı eşikte %25, can sıfıra yaklaştıkça %90'a çıkar. Başarısız olursa taş kırılır.
 - Yakalanan yaratık **dost** olur (yeşil halka): seni takip eder, senin hedefine ve sana saldıranlara saldırır, savaş dışında iyileşir. En fazla 3 dost.
 - Öldürmeler XP verir, seviye atlayınca can ve hasar artar.
 - **Dost komutları:** ⚔ Saldır (dostlar hedefine kilitlenir) · ↩ Geri gel (her şeyi bırakıp yanına döner, 4 sn düşmanları yok sayar).
-- **Ekipman:** Silah / Zırh / Takı slotları. Yaratıklardan ekipman düşer (mor ışık). Silahlar sınıfa özeldir, seviye şartı vardır. Demir ve Altın zırh kafaya miğfer ekler.
+- **Ekipman:** Asa / Cübbe / Takı slotları. Yaratıklardan ekipman düşer (mor ışık), seviye şartı vardır. Asalar büyü rengini değiştirir (Kemik, Ruh, Mezar, Lich). Cübbeler karakterin renklerini değiştirir (Çırak: mor, Gölge: turkuaz, Kan: kırmızı-altın). Kemik Muska iskelet sınırını artırır.
 - **Güçlendirme:** +0'dan +9'a kadar. Altın + Kemik + Maden harcar, başarı şansı %100'den %30'a düşer. Başarısızlıkta eşya korunur, malzeme gider. İşine yaramayan ekipmanı altına satabilirsin.
 
 ## Kontroller
@@ -22,8 +22,9 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
 | Hareket | Sol başparmak: ekranın sol yarısında dokunduğun yerde joystick | WASD / ok tuşları |
 | Kamera | Sağ başparmak: ekranın sağ yarısında sürükle | Fare ile sürükle |
 | Saldırı | ⚔ (basılı tut = sürekli; hedef uzaktaysa otomatik yürür) | Space / sol tık |
-| Yuvarlanma (hasar almaz) | ⤼ | Shift |
-| Yakala | ◈ | E |
+| Atılma (hasar almaz) | ⤼ | Shift |
+| Ölü Dirilt | ☠ (yeşil tuş) | R / F |
+| Ruh Bağla (yakala) | ◈ | E |
 | İksir | ✚ | Q |
 | Envanter / ekipman | 🎒 | I / B / Tab |
 | Dost: Saldır / Geri gel | Sol ortadaki yeşil tuşlar | 1 / 2 |
