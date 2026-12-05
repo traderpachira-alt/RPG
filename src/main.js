@@ -35,6 +35,12 @@ class Game {
     this.kills = 0;
 
     addEventListener('resize', () => this.resize());
+    // iOS döndürmede boyutu geç bildirebiliyor: birkaç kez tekrar ölç
+    const later = () => [50, 250, 600, 1200].forEach((t) => setTimeout(() => this.resize(), t));
+    addEventListener('orientationchange', later);
+    visualViewport?.addEventListener('resize', () => this.resize());
+    document.addEventListener('fullscreenchange', later);
+    document.addEventListener('webkitfullscreenchange', later);
   }
 
   async load() {
@@ -96,10 +102,16 @@ class Game {
     p?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
   }
 
+  viewSize() {
+    const el = document.documentElement;
+    return [el.clientWidth || innerWidth, el.clientHeight || innerHeight];
+  }
+
   resize() {
-    this.camera.aspect = innerWidth / innerHeight;
+    const [w, h] = this.viewSize();
+    this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(innerWidth, innerHeight);
+    this.renderer.setSize(w, h);
   }
 
   /* ---------------- Spawn ---------------- */
@@ -513,6 +525,9 @@ class Game {
   /* ---------------- Ana döngü ---------------- */
   frame() {
     const dt = Math.min(0.05, this.clock.getDelta());
+    // Tuval ekranla uyuşmuyorsa (ör. döndürme sonrası) düzelt
+    const [vw, vh] = this.viewSize(), sz = this.renderer.getSize(this._sz ??= new THREE.Vector2());
+    if (sz.x !== vw || sz.y !== vh) this.resize();
     const inp = this.input;
     const p = this.player;
 
