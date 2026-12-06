@@ -45,7 +45,7 @@ Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altı
 | | Mobil (yatay) | PC |
 |---|---|---|
 | Hareket | Sol yarıda dokunduğun yerde joystick | WASD / ok tuşları |
-| Kamera (16,5 m) | Otomatik: her zaman karakterin arkasında, karakter döndükçe döner | — |
+| Kamera (16,5 m) | Otomatik: yürürken karakterin arkasına geçer | — |
 | Saldırı | ⚔ (basılı tut = sürekli) | Space / sol tık |
 | Ölü Dirilt | ☠ | R / F |
 | Yetenekler | ⛨ ✸ ❦ ♜ | 1 / 2 / 3 / 4 |
@@ -68,7 +68,7 @@ Mobil ARPG düzeni temel alınarak tasarlandı; tüm çizimler özgün CSS/SVG'd
 - **Harita:** mini haritaya dokununca tüm ada açılır (bölgeler, geçitler, görev hedefi). Haritaya dokunarak **işaret** konur; zemindeki oklar ve ışık sütunu oraya götürür (tekrar dokun / ✕ ile kalkar). Kısayol: M.
 - **Yön gösterici:** aktif görevin hedefi (bölge, bina, NPC ya da başka haritaya giden geçit) zeminde akan altın oklar, hedefte ışık sütunu ve görev kutusunun altında yön oku + mesafe ile gösterilir.
 - **Yetenek kartı:** bir yetenek tuşunu basılı tutunca hasar, süre, bekleme gibi ayrıntılar açılır; bırakınca kapanır (basılı tutunca yetenek harcanmaz, kısa dokunuş kullanır).
-- **Kamera:** serbest bakış yok; kamera hep karakterin arkasındadır ve karakter döndükçe onunla döner. Görüş biraz yukarıda, önü daha çok gösterir.
+- **Kamera:** serbest bakış yok; yürürken kamera karakterin arkasına geçer, dururken ve savaşırken sabit kalır. Engellerin yanından geçerken yaklaşmaz, mesafe sabit. Görüş biraz yukarıda, önü daha çok gösterir.
 - **Adalar:** her harita denizle çevrili bir ada; kıyıda kumsal ve köpüren dalgalar var.
 - Yerdeki ekipman nadirlik renginde ışık sütunu yayar. Başlık yazı tipi: Cinzel (OFL).
 

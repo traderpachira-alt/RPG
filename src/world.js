@@ -638,26 +638,6 @@ export class World {
     this.island.clamp(pos, 2.5);
   }
 
-  /** Kamera ile karakter arasındaki ağaç/kayaları bulur (kamera bunlardan önce durur) */
-  cameraBlock(from, to, ray) {
-    const dx = to.x - from.x, dz = to.z - from.z;
-    const len2 = dx * dx + dz * dz || 1;
-    const cand = [];
-    for (const c of this.colliders) {
-      // xz düzleminde doğru parçasına uzaklık
-      const t = Math.max(0, Math.min(1, ((c.x - from.x) * dx + (c.z - from.z) * dz) / len2));
-      const px = from.x + dx * t - c.x, pz = from.z + dz * t - c.z;
-      if (c.root && px * px + pz * pz < (c.canopy + 0.5) ** 2) cand.push(c.root);
-    }
-    if (!cand.length) return Infinity;
-    const dir = new THREE.Vector3().subVectors(to, from);
-    const far = dir.length();
-    ray.set(from, dir.normalize());
-    ray.far = far;
-    const hit = ray.intersectObjects(cand, true)[0];
-    return hit ? hit.distance : Infinity;
-  }
-
   update(target, dt = 0.016, camera = null) {
     this.time += dt;
     this.sun.position.copy(target).add(this.sunOffset);

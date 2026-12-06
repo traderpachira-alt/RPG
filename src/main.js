@@ -393,7 +393,6 @@ class Game {
     }
     this.quests.onMap(id);
     this.pin = null; this.moveYaw = null;
-    this.camCur = this.camDist;
     this.updateCamera(0, true);
     this.ui.setMap(map);
     if (this.started && this.lastBannerMap !== id) this.ui.banner(map.name, map.base ? 'Üs · Güvenli bölge' : `Yaratıklar Sv.${Math.min(...map.zones.map((z) => MONSTERS[z.type].level))}–${Math.max(...map.zones.map((z) => MONSTERS[z.type].level))}`, 'soul');
@@ -935,17 +934,17 @@ class Game {
     if (pin) this.ui.log('İşaret konuldu — zemindeki okları takip et', 'loot');
   }
 
-  /** Kamera her zaman karakterin arkasında: karakter döndükçe kamera da döner (serbest bakış yok) */
+  /** Yürürken kamera karakterin arkasına geçer (serbest bakış yok); dururken olduğu yerde kalır */
   autoCamera(dt, mv) {
     const p = this.player;
     const len = Math.hypot(mv.x, mv.y);
     // Joystick basılı tutulduğu sürece yön, basıldığı andaki kamera açısına göre kalır;
     // böylece kamera arkaya dönerken karakter daire çizmez. Bırakınca yeniden kameraya bağlanır.
     if (len < 0.15 || this.moveYaw == null) this.moveYaw = this.camYaw;
-    if (p.dead) return;
+    if (p.dead || len < 0.3) return; // yalnızca yürürken takip et; dururken/savaşırken kamera sabit
     const want = p.root.rotation.y + Math.PI;
     const d = ((want - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    this.camYaw += d * Math.min(1, dt * (len > 0.3 ? 2.6 : 1.6));
+    this.camYaw += d * Math.min(1, dt * 2.6);
   }
 
   /* ---------------- Ana döngü ---------------- */
@@ -1066,13 +1065,7 @@ class Game {
       target.y + Math.sin(this.camPitch) * this.camDist,
       target.z + Math.cos(this.camYaw) * cp * this.camDist,
     );
-    // Engel varsa kamerayı karaktere yaklaştır (hızlı yaklaş, yavaş uzaklaş)
-    this.camRay ??= new THREE.Raycaster();
-    const block = this.world.cameraBlock(target, desired, this.camRay);
-    const want = block < Infinity ? Math.max(1.2, block - 0.4) : this.camDist;
-    this.camCur ??= this.camDist;
-    this.camCur = want < this.camCur ? want : this.camCur + (want - this.camCur) * Math.min(1, dt * 3);
-    desired.sub(target).setLength(this.camCur).add(target);
+    // Engellerde kamera yaklaşmaz: sabit mesafe, sarsıntısız takip
     if (snap) this.camPos.copy(desired);
     else this.camPos.lerp(desired, 1 - Math.exp(-dt * 14));
     this.camera.position.copy(this.camPos);
