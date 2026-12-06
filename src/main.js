@@ -1107,17 +1107,24 @@ class Game {
     if (pin) this.ui.log('İşaret konuldu — zemindeki okları takip et', 'loot');
   }
 
-  /** Yürürken kamera karakterin arkasına geçer (serbest bakış yok); dururken olduğu yerde kalır */
-  autoCamera(dt, mv) {
+  /**
+   * Kamera: sağ tarafta sürükleyerek serbestçe döndürülür. Joystick her zaman EKRANA göredir
+   * (yukarı = ekranın içine). Kamera yalnızca karakter ileriye doğru koşarken yavaşça arkasına
+   * geçer ve eğim varsayılana döner; yana ya da geriye koşarken dönmez (daire çizme olmaz).
+   */
+  autoCamera(dt, mv, dragging) {
     const p = this.player;
+    this.moveYaw = this.camYaw;
     const len = Math.hypot(mv.x, mv.y);
-    // Joystick basılı tutulduğu sürece yön, basıldığı andaki kamera açısına göre kalır;
-    // böylece kamera arkaya dönerken karakter daire çizmez. Bırakınca yeniden kameraya bağlanır.
-    if (len < 0.15 || this.moveYaw == null) this.moveYaw = this.camYaw;
-    if (p.dead || len < 0.3) return; // yalnızca yürürken takip et; dururken/savaşırken kamera sabit
+    if (dragging) { this.camFree = 0.6; return; }
+    this.camFree = Math.max(0, (this.camFree || 0) - dt);
+    if (p.dead || len < 0.3 || this.camFree > 0) return;
+    this.camPitch += (0.55 - this.camPitch) * Math.min(1, dt * 1.5);
+    const ang = Math.abs(Math.atan2(mv.x, mv.y)); // 0 = ileri
+    if (ang > 0.75) return;
     const want = p.root.rotation.y + Math.PI;
     const d = ((want - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    this.camYaw += d * Math.min(1, dt * 2.6);
+    this.camYaw += d * Math.min(1, dt * 2.2 * (1 - ang / 0.75));
   }
 
   /* ---------------- Ana döngü ---------------- */
@@ -1130,12 +1137,14 @@ class Game {
     const p = this.player;
 
     // Kamera (sağ el)
-    inp.consumeCam(); // serbest kamera kapalı
+    const cd = inp.consumeCam(), sens = inp.isTouch ? 0.0065 : 0.005;
+    this.camYaw -= cd.x * sens;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + cd.y * sens * 0.7, 0.22, 1.1);
     const mvIn = inp.getMove();
     if (this.autoWalk && (Math.hypot(mvIn.x, mvIn.y) > 0.15 || inp.pressed.has('autowalk'))) { this.setAutoWalk(false); inp.pressed.delete('autowalk'); }
     if (inp.pressed.has('autowalk')) this.setAutoWalk(true);
     const autoDir = this.autoWalk ? this.autoWalkStep(dt) : null;
-    this.autoCamera(dt, autoDir ? { x: 0, y: 1 } : mvIn);
+    this.autoCamera(dt, autoDir ? { x: 0, y: 1 } : mvIn, inp.cam.id !== null);
 
     // Aksiyonlar
     let mv = mvIn;

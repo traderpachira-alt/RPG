@@ -40,7 +40,16 @@ export class Input {
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.joy.id) return;
       let dx = e.clientX - this.joy.ox, dy = e.clientY - this.joy.oy;
-      const len = Math.hypot(dx, dy);
+      let len = Math.hypot(dx, dy);
+      // parmak halkanın çok dışına çıkarsa joystick merkezi parmağı izler (yön kaybolmaz)
+      if (len > R * 1.35) {
+        const k = (len - R) / len;
+        this.joy.ox += dx * k; this.joy.oy += dy * k;
+        dx -= dx * k; dy -= dy * k; len = R;
+        const rect = this.joyBase.parentElement.getBoundingClientRect();
+        this.joyBase.style.left = (this.joy.ox - rect.left - 65) + 'px';
+        this.joyBase.style.bottom = (rect.bottom - this.joy.oy - 65) + 'px';
+      }
       if (len > R) { dx *= R / len; dy *= R / len; }
       this.joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
       const dead = 6;
