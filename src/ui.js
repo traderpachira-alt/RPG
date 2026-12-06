@@ -1,3 +1,4 @@
+import { bonusLines, gemLines, setLines } from './smith.js';
 import * as THREE from 'three';
 import { PLAYER, SLOT_NAMES, UPGRADE, SKILLS, BUILDINGS, GEAR, MONSTERS, MAPS, SUMMON } from './config.js';
 import { INV_SLOTS, itemDef, isGear, rarity, RARITY, gearStats, gearScore } from './inventory.js';
@@ -642,6 +643,8 @@ export class UI {
       if (s.cdr) lines.push(`Yetenek bekleme <b>-%${Math.round(s.cdr * 100)}</b>`);
       if (s.summon) lines.push(`İskelet sınırı <b>+${s.summon}</b>`);
       let html = `${close}<h4 class="r${rr}">${esc(game.gearName(it))}</h4><div class="type">${RARITY[rr].name} ${SLOT_NAMES[def.slot]} · Sv.${def.lvl}${sel.where === 'eq' ? ' · <i>Kuşanılı</i>' : ''}</div><div class="sep"></div><div class="st">${lines.join('<br>')}</div>`;
+      const extra = bonusLines(it) + gemLines(it) + setLines(it, p.equip);
+      if (extra) html += `<div class="sep"></div><div class="xtra">${extra}</div>`;
       // Kuşanılanla karşılaştırma
       if (sel.where === 'inv') {
         const e = gearStats(p.equip[def.slot], UPGRADE);

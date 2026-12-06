@@ -15,13 +15,13 @@ export class Inventory {
   }
 
   /** @returns eklenemeyen miktar */
-  add(id, qty = 1, plus = 0) {
+  add(id, qty = 1, plus = 0, extra = null) {
     const def = itemDef(id);
     if (def.currency) { this.gold += qty; this.onChange(); return 0; }
     if (isGear(id)) {
       const i = this.slots.indexOf(null);
       if (i < 0) return qty;
-      this.slots[i] = { id, qty: 1, plus };
+      this.slots[i] = { id, qty: 1, plus, ...(extra || {}) };
       this.onChange();
       return 0;
     }

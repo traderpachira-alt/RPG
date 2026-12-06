@@ -20,6 +20,8 @@ export const ROBES = {
   novice: { cape: [0.76, 0.42, 0.5], coat: [0.74, 0.16, 0.85], pants: [0.74, 0.14, 0.2], hood: 0x3a2353, trim: 0x553280, eye: 0x7dffb0 },
   shadow: { cape: [0.47, 0.5, 0.36], coat: [0.5, 0.06, 0.6], pants: [0.5, 0.08, 0.14], hood: 0x15211f, trim: 0x22594a, eye: 0x9dfff0 },
   blood:  { cape: [0.985, 0.66, 0.42], coat: [0.0, 0.1, 0.62], pants: [0.98, 0.18, 0.13], hood: 0x26100f, trim: 0x8c6a22, eye: 0xff5a4a },
+  abyss:  { cape: [0.64, 0.6, 0.4], coat: [0.66, 0.2, 0.55], pants: [0.66, 0.2, 0.14], hood: 0x101634, trim: 0x3a5adf, eye: 0x7aa6ff },
+  king:   { cape: [0.78, 0.35, 0.5], coat: [0.12, 0.35, 0.8], pants: [0.78, 0.2, 0.14], hood: 0x1a1024, trim: 0xd9b45a, eye: 0xd99bff },
 };
 
 for (const [key, r] of Object.entries(ROBES)) {

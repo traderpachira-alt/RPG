@@ -106,6 +106,7 @@ import { Camp } from './camp.js';
 import { Hunt } from './hunt.js';
 import { Dungeon, DAILY_RUNS } from './dungeon.js';
 import { Progress } from './progress.js';
+import { gearBonus, dropExtra, upgradeCost, RISKY_FROM, dismantleYield, rollBonus, rollBonuses, MAX_BONUS, GEMS, socketCount, itemName } from './items.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -326,7 +327,7 @@ class Game {
     this.camp.load(d.daily);
     this.progress.load(d.prog);
     this.kills = d.kills || 0;
-    p.recalc();
+    this.applyProgress();
     p.refreshVisuals();
   }
 
@@ -341,7 +342,7 @@ class Game {
   /** Stat puanları, biyolog ve eşya bonuslarını oyuncuya uygula */
   applyProgress() {
     const p = this.player, b = this.progress.bonus();
-    const gb = this.gearBonus?.() || {};
+    const gb = gearBonus(p.equip);
     for (const [k, v] of Object.entries(gb)) b[k] = (b[k] || 0) + v;
     p.extra = b;
     p.recalc();
@@ -554,7 +555,7 @@ class Game {
     }
   }
 
-  dropItem(id, qty, pos, plus = 0) {
+  dropItem(id, qty, pos, plus = 0, extra = null) {
     const gear = isGear(id);
     const root = gearModel(id, id === 'coin' ? 0.45 : GEAR[id]?.staff ? 1.1 : GEAR[id]?.robe ? 0.8 : gear ? 0.7 : 0.55, plus);
     const g = new THREE.Group();
@@ -563,7 +564,7 @@ class Game {
     g.position.y = 0;
     this.scene.add(g);
     const pk = new Pickup(id, qty, g, gear ? RARITY[rarity(plus)].color : null);
-    pk.plus = plus;
+    pk.plus = plus; pk.extra = extra;
     this.pickups.push(pk);
     return pk;
   }
@@ -717,6 +718,7 @@ class Game {
     const bio = this.progress.bioDrop(m.type);
     if (bio) this.dropItem(bio, 1, m.pos.clone().add(new THREE.Vector3(0.5, 0, -0.5)));
     const bookCh = m.def.boss ? 0.5 : m.def.static ? 0.3 : m.affix ? 0.05 : this.dungeon.active ? 0.015 : 0.002;
+    if (!m.def.static && !m.def.boss && m.def.level >= 4 && Math.random() < 0.012) this.dropItem('enchant', 1, m.pos.clone().add(new THREE.Vector3(0.4, 0, 0.6)));
     if (this.player.level >= 8 && Math.random() < bookCh) this.dropItem('book', 1, m.pos.clone().add(new THREE.Vector3(-0.5, 0, 0.5)));
     if (this.player.target === m) this.player.target = null;
     // Ganimet
@@ -738,7 +740,7 @@ class Game {
     if (!pool.length) return;
     const [id] = pool[Math.floor(Math.random() * pool.length)];
     const plus = Math.random() < 0.25 ? 1 + Math.floor(Math.random() * Math.min(3, m.def.level / 2 + 1)) : 0;
-    this.dropItem(id, 1, m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5), 0, (Math.random() - 0.5))), plus);
+    this.dropItem(id, 1, m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5), 0, (Math.random() - 0.5))), plus, dropExtra(id, m.affix || m.def.boss ? 1 : 0));
   }
 
   /** Belirli seviyede rastgele bir eşya düşür (maxPlus: en yüksek +) */
@@ -746,7 +748,7 @@ class Game {
     const pool = Object.entries(GEAR).filter(([, g]) => g.lvl <= lvl && g.lvl >= lvl - 6);
     if (!pool.length) return;
     const [id] = pool[Math.floor(Math.random() * pool.length)];
-    this.dropItem(id, 1, pos, Math.floor(Math.random() * (maxPlus + 1)));
+    this.dropItem(id, 1, pos, Math.floor(Math.random() * (maxPlus + 1)), dropExtra(id, maxPlus >= 4 ? 1 : 0));
   }
 
   scheduleRespawn(m) {
@@ -769,8 +771,10 @@ class Game {
     const err = this.canEquip(s.id);
     if (err) { this.ui.log(err, 'bad'); return; }
     const slot = GEAR[s.id].slot;
-    inv.slots[i] = this.player.equip[slot] ? { id: this.player.equip[slot].id, qty: 1, plus: this.player.equip[slot].plus } : null;
-    this.player.equip[slot] = { id: s.id, plus: s.plus || 0 };
+    const old = this.player.equip[slot];
+    inv.slots[i] = old ? { ...old, qty: 1 } : null;
+    const { qty, ...it } = s;
+    this.player.equip[slot] = { ...it, plus: s.plus || 0 };
     this.onGearChanged();
     this.ui.log(`${this.gearName(this.player.equip[slot])} kuşanıldı`, 'good');
   }
@@ -787,7 +791,7 @@ class Game {
     if (!it) return;
     if (slot === 'weapon') { this.ui.log('Silahsız kalamazsın.', 'bad'); return; }
     this.player.equip[slot] = null;
-    inv.slots[i] = { id: it.id, qty: 1, plus: it.plus };
+    inv.slots[i] = { ...it, qty: 1 };
     this.onGearChanged();
   }
 
@@ -797,12 +801,13 @@ class Game {
     if (slot === 'weapon') { this.ui.log('Silahsız kalamazsın.', 'bad'); return; }
     if (!this.inventory.hasSpace()) { this.ui.log('Envanter dolu!', 'bad'); return; }
     this.player.equip[slot] = null;
-    this.inventory.add(it.id, 1, it.plus);
+    const { id, plus, ...extra } = it;
+    this.inventory.add(id, 1, plus, extra);
     this.onGearChanged();
   }
 
   onGearChanged() {
-    this.player.recalc();
+    this.applyProgress();
     this.player.refreshVisuals();
     if (this.started) this.refreshPortraits();
     this.inventory.onChange();
@@ -816,17 +821,22 @@ class Game {
   upgradeInfo(it) {
     if (it.plus >= UPGRADE.max) return null;
     const plus = it.plus || 0;
-    return { cost: UPGRADE.cost(plus), chance: Math.min(1, UPGRADE.chance[plus] + this.base.upgradeBonus) };
+    return { cost: upgradeCost(plus), chance: Math.min(1, UPGRADE.chance[plus] + this.base.upgradeBonus), risky: plus >= RISKY_FROM };
   }
 
-  upgrade(ref) {
+  /** Bedeli karşılanıyor mu? */
+  canPay(c) { return Object.entries(c).every(([id, n]) => this.inventory.count(id) >= n); }
+
+  upgrade(ref, useBless = false) {
     const it = this.gearRef(ref);
     if (!it) return;
     const info = this.upgradeInfo(it);
     if (!info) { this.ui.log('Zaten en üst seviyede (+9).', 'bad'); return; }
     const inv = this.inventory, c = info.cost;
-    if (inv.gold < c.coin || inv.count('bone') < c.bone || inv.count('ore') < c.ore) { this.ui.log('Malzeme yetersiz!', 'bad'); return; }
-    inv.remove('coin', c.coin); inv.remove('bone', c.bone); inv.remove('ore', c.ore);
+    if (!this.canPay(c)) { this.ui.log('Malzeme yetersiz!', 'bad'); return; }
+    if (useBless && info.risky && !inv.count('bless')) useBless = false;
+    for (const [id, n] of Object.entries(c)) inv.remove(id, n);
+    if (useBless && info.risky) inv.remove('bless', 1);
     const ok = Math.random() < info.chance;
     if (ok) {
       it.plus = (it.plus || 0) + 1;
@@ -837,11 +847,49 @@ class Game {
       this.quests.onUpgrade();
       this.camp.on('upgrade');
       this.world.emit(this.player.pos.clone().setY(1), { color: RARITY[rarity(it.plus)].color, count: 30, speed: 3, up: 3, gravity: -3, life: 0.9, size: 0.25, spread: 0.6 });
-    } else this.ui.log('Güçlendirme başarısız, malzemeler gitti.', 'bad');
+    } else if (info.risky && !useBless) {
+      it.plus = Math.max(0, (it.plus || 0) - 1);
+      this.ui.banner('Güçlendirme Başarısız', `${this.gearName(it)} bir seviye düştü`, '', 'up');
+    } else this.ui.log(useBless && info.risky ? 'Başarısız, ama kutsama eşyayı korudu.' : 'Güçlendirme başarısız, malzemeler gitti.', 'bad');
     navigator.vibrate?.(ok ? [20, 40, 60] : 80);
     if (ref.where === 'eq') { this.onGearChanged(); } else inv.onChange();
     this.save();
     return ok;
+  }
+
+  /** Parçala: eşyayı malzemeye çevir */
+  dismantle(i) {
+    const s = this.inventory.slots[i];
+    if (!s || !isGear(s.id)) return;
+    const y = dismantleYield(s);
+    this.inventory.takeSlot(i);
+    for (const [id, n] of Object.entries(y)) this.inventory.add(id, n);
+    this.ui.log(`${this.gearName(s)} parçalandı: ${Object.entries(y).map(([id, n]) => `${n} ${itemName(id)}`).join(', ')}`, 'loot');
+    this.save();
+  }
+
+  /** Efsun: ekle (3'e kadar) ya da hepsini yeniden belirle. 1 Efsun Parşömeni. */
+  enchant(ref, mode) {
+    const it = this.gearRef(ref);
+    if (!it || !this.inventory.count('enchant')) return false;
+    const bon = it.bon || [];
+    if (mode === 'add' && bon.length >= MAX_BONUS) return false;
+    this.inventory.remove('enchant', 1);
+    if (mode === 'add') it.bon = [...bon, rollBonus(it.id, bon.map((b) => b[0]))];
+    else it.bon = rollBonuses(it.id, Math.max(1, bon.length));
+    if (ref.where === 'eq') this.onGearChanged(); else this.inventory.onChange();
+    this.save();
+    return true;
+  }
+
+  /** Ruh taşı yuvaya tak (yuva doluysa üstüne yazılır) */
+  socket(ref, k, gem) {
+    const it = this.gearRef(ref);
+    if (!it || !GEMS[gem] || k >= socketCount(it) || !this.inventory.remove(gem, 1)) return false;
+    it.gems = [...(it.gems || [])]; it.gems[k] = gem;
+    if (ref.where === 'eq') this.onGearChanged(); else this.inventory.onChange();
+    this.save();
+    return true;
   }
 
   sellPrice(it) { return Math.round(GEAR[it.id].price * (1 + (it.plus || 0) * 0.5)); }
@@ -1148,7 +1196,7 @@ class Game {
       const d = dist2D(pk.pos, p.pos);
       if (d < 3) pk.pos.lerp(p.pos, Math.min(1, dt * (6 - d)));
       if (d < 0.8) {
-        const left = this.inventory.add(pk.id, pk.qty, pk.plus);
+        const left = this.inventory.add(pk.id, pk.qty, pk.plus, pk.extra);
         if (left > 0) { pk.qty = left; this.ui.log('Envanter dolu!', 'bad'); continue; }
         this.ui.loot(pk.id, pk.qty, pk.plus);
         if (pk.id === 'bone') this.camp.on('bone', pk.qty);

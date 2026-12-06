@@ -15,6 +15,8 @@ export const AFFIX = {
 };
 
 const tmp = new THREE.Vector3();
+const GEM_IDS = ['gem_ruby', 'gem_emerald', 'gem_sapphire', 'gem_onyx'];
+export const randGem = () => GEM_IDS[Math.floor(Math.random() * GEM_IDS.length)];
 
 export class Hunt {
   constructor(game) {
@@ -122,6 +124,8 @@ export class Hunt {
       g.dropItem('stone', 1 + Math.floor(Math.random() * 2), at());
       g.dropItem('bone', 3 + Math.floor(Math.random() * 3), at());
       for (let i = 0; i < 2; i++) g.dropGearAt(lvl, at(), 2);
+      if (Math.random() < 0.4) g.dropItem(randGem(), 1, at());
+      if (Math.random() < 0.35) g.dropItem('enchant', 1, at());
       g.camp.on('stone');
       g.ui.banner('Dikilitaş Kırıldı', 'Lanet dağıldı, hazineyi topla!', 'soul', 'stone');
       g.world.emit(tmp.set(m.pos.x, 1.5, m.pos.z), { color: 0xd9b8ff, count: 80, speed: 6, up: 6, gravity: -6, life: 1.4, size: 0.5, spread: 1 });
@@ -129,11 +133,17 @@ export class Hunt {
     }
     if (m.affix) {
       g.dropItem('essence', 1, m.pos.clone());
+      if (Math.random() < 0.1) g.dropItem('enchant', 1, m.pos.clone().add(new THREE.Vector3(-0.6, 0, 0.3)));
+      if (Math.random() < 0.08) g.dropItem(randGem(), 1, m.pos.clone().add(new THREE.Vector3(0.3, 0, -0.6)));
       if (Math.random() < 0.5) g.dropItem('stone', 1, m.pos.clone().add(new THREE.Vector3(0.6, 0, 0.4)));
     }
     if (m.def.boss) {
       g.ui.banner(`${m.def.name} Yenildi!`, 'Değerli ganimet düştü', 'soul', 'boss');
-      for (let i = 0; i < 2; i++) g.dropGearAt(m.def.level + 2, m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3)), 4);
+      const at = () => m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3));
+      for (let i = 0; i < 2; i++) g.dropGearAt(m.def.level + 2, at(), 4);
+      g.dropItem(randGem(), 1, at());
+      g.dropItem('enchant', 2, at());
+      if (Math.random() < 0.5) g.dropItem('bless', 1, at());
     }
   }
 

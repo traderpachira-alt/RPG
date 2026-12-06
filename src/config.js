@@ -15,6 +15,12 @@ export const ITEMS = {
   bio_orc:   { name: 'Ork Dişi',      model: 'k/food/fish-bones.glb',  tint: 0x8ac060, stack: 50, desc: 'Biyolog araştırması için.' },
   bio_tiger: { name: 'Kaplan Pençesi', model: 'k/platformer/star.glb', tint: 0xff9a3a, stack: 50, desc: 'Biyolog araştırması için.' },
   bio_blood: { name: 'Vampir Dişi',   model: 'k/platformer/jewel.glb', tint: 0xff2a4a, stack: 50, desc: 'Biyolog araştırması için.' },
+  enchant: { name: 'Efsun Parşömeni', model: 'k/platformer/star.glb', tint: 0x6fe6ff, stack: 50, desc: 'Demircide bir eşyaya efsun ekler ya da efsunlarını yeniden belirler.' },
+  bless:   { name: 'Kutsama Parşömeni', model: 'k/platformer/star.glb', tint: 0xffe7a0, stack: 50, desc: '+7 ve üstü güçlendirmede başarısızlık olursa eşyanın seviyesi düşmez.' },
+  gem_ruby:     { name: 'Kan Yakutu',     model: 'k/platformer/jewel.glb', tint: 0xff3a4a, stack: 20, desc: 'Silah ya da cübbe yuvasına: +%6 büyü hasarı.' },
+  gem_emerald:  { name: 'Ruh Zümrüdü',    model: 'k/platformer/jewel.glb', tint: 0x3aff8a, stack: 20, desc: 'Silah ya da cübbe yuvasına: +%8 iskelet gücü.' },
+  gem_sapphire: { name: 'Zaman Safiri',   model: 'k/platformer/jewel.glb', tint: 0x3a8aff, stack: 20, desc: 'Silah ya da cübbe yuvasına: -%5 bekleme.' },
+  gem_onyx:     { name: 'Mezar Oniksi',   model: 'k/platformer/jewel.glb', tint: 0x4a4a5a, stack: 20, desc: 'Silah ya da cübbe yuvasına: +60 can.' },
   essence: { name: 'Lanetli Öz', model: 'k/platformer/jewel.glb', tint: 0xb04aff, stack: 50, desc: 'Dikilitaşlardan ve patronlardan düşer. +7 ve üstü güçlendirmede gerekir.' },
 };
 
@@ -363,7 +369,7 @@ export const questTurnIn = (q) => q.turnIn || q.giver;
 export const SHOP = {
   vadi:  ['staff_soul', 'robe_shadow', 'ring_silver', 'necklace_soul', 'amulet_bone'],
   mezar: ['staff_soul', 'staff_grave', 'robe_shadow', 'robe_blood', 'necklace_soul', 'amulet_bone'],
-  kizil: ['staff_grave', 'staff_lich', 'robe_blood', 'ring_silver', 'necklace_soul', 'amulet_bone'],
+  kizil: ['staff_grave', 'staff_lich', 'robe_blood', 'ring_silver', 'necklace_soul', 'amulet_bone', 'staff_abyss', 'robe_abyss', 'ring_void'],
   potion: 15, // can iksiri fiyatı
   buyMul: 3,  // alış = eşya değeri × 3
 };
@@ -404,6 +410,13 @@ export const GEAR = {
   robe_novice:  { name: 'Çırak Cübbesi',  slot: 'armor', lvl: 1, hp: 15, def: 1, robe: 'novice', price: 10 },
   robe_shadow:  { name: 'Gölge Cübbesi',  slot: 'armor', lvl: 4, hp: 45, def: 3, robe: 'shadow', price: 70 },
   robe_blood:   { name: 'Kan Cübbesi',    slot: 'armor', lvl: 7, hp: 80, def: 5, robe: 'blood', price: 160 },
+  staff_abyss:  { name: 'Uçurum Asası',   slot: 'weapon', lvl: 11, atk: 30, staff: 0x5a7aff, wood: 0x14142a, skull: 0xc9d4ff, crystal: true, price: 360 },
+  staff_doom:   { name: 'Kıyamet Asası',  slot: 'weapon', lvl: 15, atk: 42, staff: 0xff8a2a, wood: 0x2a1008, skull: 0x8a8a8a, crystal: true, price: 560 },
+  staff_king:   { name: 'Ölüler Kralı Asası', slot: 'weapon', lvl: 19, atk: 58, staff: 0xd99bff, wood: 0x1a1024, skull: 0xffe7a0, crystal: true, price: 820 },
+  robe_abyss:   { name: 'Uçurum Cübbesi', slot: 'armor', lvl: 11, hp: 130, def: 8, robe: 'abyss', price: 340 },
+  robe_king:    { name: 'Kral Cübbesi',   slot: 'armor', lvl: 17, hp: 210, def: 12, robe: 'king', price: 700 },
+  ring_void:    { name: 'Boşluk Yüzüğü',  slot: 'accessory', lvl: 12, hp: 30, crit: 0.1, model: 'k/platformer/star.glb', tint: 0x8a5aff, price: 320 },
+  amulet_king:  { name: 'Kral Muskası',   slot: 'accessory', lvl: 16, hp: 40, summon: 1, cdr: 0.08, model: 'k/platformer/jewel.glb', tint: 0xffd36a, price: 600 },
   ring_silver:  { name: 'Şans Yıldızı',   slot: 'accessory', lvl: 2, hp: 10, crit: 0.08, model: 'k/platformer/star.glb', tint: 0xdfe8f0, price: 35 },
   necklace_soul:{ name: 'Ruh Mücevheri',  slot: 'accessory', lvl: 3, hp: 15, cdr: 0.15, model: 'k/platformer/jewel.glb', tint: 0xd59bff, price: 60 },
   amulet_bone:  { name: 'Kemik Muska',    slot: 'accessory', lvl: 4, hp: 10, summon: 1, model: 'k/food/fish-bones.glb', tint: 0xfff4d6, price: 80 },

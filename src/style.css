@@ -567,3 +567,23 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #portrait { cursor: pointer; pointer-events: auto; }
 #portrait.pts::after { content: '+'; position: absolute; right: -4px; top: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
   font: 900 13px/1 system-ui; color: #fff; background: #d8452a; box-shadow: 0 0 0 1px #000, 0 0 8px #ff5a3a; animation: autoPulse 1.2s infinite; }
+/* Efsun / taş / set */
+.bon, .gem, .set { display: block; font-size: 11.5px; line-height: 1.5; }
+.bon { color: #8fd0ff; } .bon.none { color: var(--muted); }
+.gem { color: #e89cff; } .gem.empty { color: var(--muted); }
+.set { color: #6f6a5e; } .set:first-of-type { color: #7cf09a; font-weight: 700; } .set.on { color: #7cf09a; }
+.xtra { margin: 2px 0; }
+.bonDot { position: absolute; left: 2px; bottom: 0; font-size: 8px; color: #8fd0ff; text-shadow: 0 0 3px #000; }
+.smHint, .smEmpty { color: var(--muted); font-size: 12px; }
+.smBon { margin: 6px 0; }
+.smBtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.smRisk { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+.smRisk img { width: 16px; height: 16px; } .smRisk .no { color: #ff8a7a; }
+.gemSlot { margin: 8px 0; } .gemSlot > span { color: #e89cff; font-size: 11.5px; }
+.gemRow { display: flex; gap: 5px; margin-top: 4px; }
+.gemBtn { position: relative; width: 38px; height: 38px; border: none; border-radius: 4px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px #5a4025; cursor: pointer; }
+.gemBtn img { width: 26px; height: 26px; } .gemBtn b { position: absolute; right: 2px; bottom: 0; font-size: 10px; color: #fff; }
+.gemBtn:disabled { opacity: .35; cursor: default; }
+.setTag { color: #7cf09a; font-style: normal; }
+.smCost.yield { color: var(--muted); }
+#smithTabs button { padding: 6px 9px; white-space: nowrap; }

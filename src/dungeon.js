@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MONSTERS } from './config.js';
 import { Monster } from './entities.js';
+import { randGem } from './hunt.js';
 
 export const FLOORS = 5;
 export const DAILY_RUNS = 3;
@@ -135,9 +136,13 @@ export class Dungeon {
     g.dropItem('coin', 40 + this.level * 15, at());
     if (this.floor >= 2) g.dropItem('essence', 1, at());
     if (this.floor % 2 === 0) g.dropItem('stone', 2, at());
+    g.dropItem('enchant', 1, at());
+    if (Math.random() < 0.4) g.dropItem(randGem(), 1, at());
     if (this.floor === FLOORS) {
       for (let i = 0; i < 3; i++) g.dropGearAt(20, at(), 6);
       g.dropItem('essence', 4, at());
+      g.dropItem('bless', 2, at());
+      g.dropItem(randGem(), 2, at());
       g.ui.log('Karanlık Kule fethedildi! Ölümsüz Lich yok edildi.', 'loot');
     } else if (Math.random() < 0.6) g.dropGearAt(this.level, at(), 4);
     this.#openGate(this.floor === FLOORS);
