@@ -64,6 +64,19 @@ export class Inventory {
     return true;
   }
 
+  /** Sürükle-bırak: iki slotu yer değiştirir; aynı yığınlanabilir eşyayı birleştirir */
+  moveSlot(a, b) {
+    if (a === b) return;
+    const A = this.slots[a], B = this.slots[b];
+    if (!A) return;
+    const def = itemDef(A.id);
+    if (B && B.id === A.id && !isGear(A.id) && B.qty < def.stack) {
+      const n = Math.min(A.qty, def.stack - B.qty); B.qty += n; A.qty -= n;
+      if (A.qty <= 0) this.slots[a] = null;
+    } else { this.slots[a] = B; this.slots[b] = A; }
+    this.onChange();
+  }
+
   takeSlot(i) { const s = this.slots[i]; this.slots[i] = null; this.onChange(); return s; }
 }
 

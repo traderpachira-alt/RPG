@@ -184,8 +184,8 @@ export class UI {
     $('hpFill').style.height = (hpR * 100) + '%';
     $('plHpTxt').textContent = Math.ceil(Math.max(0, p.hp));
     $('vignette').classList.toggle('low', hpR < 0.3 && !p.dead);
-    $('plXp').style.width = (p.xp / p.xpNext * 100) + '%';
-    $('xpTxt').textContent = `${p.xp} / ${p.xpNext}`;
+    $('plXp').style.width = p.maxed ? '100%' : (p.xp / p.xpNext * 100) + '%';
+    $('xpTxt').textContent = p.maxed ? `Sv.${p.level} · EN ÜST` : `${p.xp} / ${p.xpNext}`;
     const badge = $('lvlBadge');
     if (badge.dataset.l !== String(p.level)) { badge.dataset.l = p.level; badge.innerHTML = `<span>${p.level}</span>`; }
     $('plName').textContent = p.cls.name;
@@ -288,20 +288,6 @@ export class UI {
     ctx.strokeStyle = hex(T.sand ?? 0xd8c48e); ctx.lineWidth = 3.5 / k; ctx.stroke();
     ctx.fillStyle = T.ground.base; ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
-    // yollar
-    // toprak yollar: oyundaki kıvrımlı yolun aynısı (World.pathDist ile aynı formül)
-    ctx.strokeStyle = hex(T.dirt ?? 0x8a6a45); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2.4, (full ? 3 : 2.2) / k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const pt of game.world.paths) {
-      const dx = pt.bx - pt.ax, dz = pt.bz - pt.az, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-      ctx.beginPath();
-      for (let i = 0; i <= 28; i++) {
-        const t = i / 28, wob = Math.sin(t * 9 + pt.bx) * 2.2 * Math.sin(t * Math.PI);
-        const x = pt.ax + dx * t + nx * wob, z = pt.az + dz * t + nz * wob;
-        i ? ctx.lineTo(x, z) : ctx.moveTo(x, z);
-      }
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
     for (const z of map.zones) {
       ctx.fillStyle = 'rgba(190,50,35,.28)';
       ctx.beginPath(); ctx.arc(z.x, z.z, z.r, 0, Math.PI * 2); ctx.fill();
@@ -399,12 +385,15 @@ export class UI {
   toggleMap(force) {
     const el = $('bigMap');
     const open = force ?? el.classList.contains('hidden');
+    // kapatma dokunuşunun arkadaki mini haritaya düşüp haritayı yeniden açmasını engelle
+    if (open && performance.now() - (this.mapClosedAt || 0) < 450) return;
+    if (!open) this.mapClosedAt = performance.now();
     el.classList.toggle('hidden', !open);
     this.mapOpen = open;
     if (!open) return;
     const g = this.game, cv = $('bigMapCv');
     const side = innerWidth > 700 ? 190 : 30;
-    const size = Math.floor(Math.max(200, Math.min(innerHeight - 30, innerWidth - side)));
+    const size = Math.floor(Math.max(200, Math.min(innerHeight - 40, innerWidth - side - 60)));
     const dpr = Math.min(2, devicePixelRatio || 1);
     cv.style.width = cv.style.height = size + 'px';
     cv.width = cv.height = Math.round(size * dpr);
@@ -412,7 +401,10 @@ export class UI {
     $('bmName').textContent = g.world.map.name;
     if (!this.bmBound) {
       this.bmBound = true;
-      $('bmClose').addEventListener('click', () => this.toggleMap(false));
+      // dokunmatikte 'click' gecikebilir/kaybolabilir: basıldığı anda kapat
+      const close = (e) => { e.preventDefault(); e.stopPropagation(); this.toggleMap(false); };
+      $('bmClose').addEventListener('pointerdown', close);
+      $('bmClose').addEventListener('click', close);
       $('bigMap').addEventListener('pointerdown', (e) => { if (e.target.id === 'bigMap') this.toggleMap(false); });
       cv.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -500,6 +492,9 @@ export class UI {
   toggleInventory(force) {
     const el = $('inventory');
     const open = force ?? el.classList.contains('hidden');
+    // kapatma dokunuşunun arkadaki mini haritaya düşüp haritayı yeniden açmasını engelle
+    if (open && performance.now() - (this.mapClosedAt || 0) < 450) return;
+    if (!open) this.mapClosedAt = performance.now();
     el.classList.toggle('hidden', !open);
     this.invOpen = open;
     if (open) { $('btnBag').querySelector('.dot').classList.add('hidden'); this.sel = null; this.renderInventory(this.game); }
@@ -510,6 +505,58 @@ export class UI {
     if (!it || !isGear(it.id) || game.canEquip(it.id)) return false;
     const eq = game.player.equip[GEAR[it.id].slot];
     return gearScore(gearStats(it, UPGRADE)) > gearScore(gearStats(eq, UPGRADE)) + 0.5;
+  }
+
+  /** Dokun = seç, sürükle = taşı (çanta↔çanta, çanta↔kuşanılan) */
+  #dragSource(el, ref, onTap) {
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+      let ghost = null, over = null;
+      const setOver = (t) => { if (over === t) return; over?.classList.remove('dropOver'); over = t; over?.classList.add('dropOver'); };
+      const target = (x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit?.closest('#invGrid .slot, .eqSlot') || null;
+      };
+      const move = (ev) => {
+        if (ev.pointerId !== id) return;
+        if (!ghost) {
+          if (!ref || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+          ghost = el.cloneNode(true); ghost.classList.add('dragGhost'); ghost.classList.remove('sel');
+          const r = el.getBoundingClientRect(); ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
+          document.body.appendChild(ghost); el.classList.add('dragging');
+        }
+        ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+        const t = target(ev.clientX, ev.clientY);
+        setOver(t && t !== el && t !== el.closest('.eqSlot') ? t : null);
+      };
+      const up = (ev) => {
+        if (ev.pointerId !== id) return;
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        setOver(null);
+        if (!ghost) { onTap(); return; }
+        ghost.remove(); el.classList.remove('dragging');
+        if (ev.type === 'pointerup') this.#drop(ref, target(ev.clientX, ev.clientY));
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  }
+
+  #drop(ref, t) {
+    const g = this.game, inv = g.inventory;
+    if (!t) return;
+    if (t.classList.contains('eqSlot')) {
+      if (ref.where !== 'inv') return;
+      const it = inv.slots[ref.i];
+      if (!it || !isGear(it.id)) { this.log('Bu eşya kuşanılamaz.', 'bad'); return; }
+      if (GEAR[it.id].slot !== t.dataset.slot) { this.log(`Bu eşya ${SLOT_NAMES[GEAR[it.id].slot]} yuvasına takılır.`, 'bad'); return; }
+      g.equipFromSlot(ref.i); this.sel = null; // bilgi kartı ekipman yuvalarını örtmesin
+    } else {
+      const i = +t.dataset.i;
+      if (ref.where === 'inv') { inv.moveSlot(ref.i, i); this.sel = null; }
+      else { g.unequipTo(ref.slot, i); this.sel = null; }
+    }
+    this.renderInventory(g);
   }
 
   renderInventory(game) {
@@ -537,9 +584,10 @@ export class UI {
     const row = (k, val) => `<div><span>${k}</span><b>${val}</b></div>`;
     $('statBox').innerHTML = row('Hasar', `${d0}-${d1}`) + row('Can', p.maxHp) + row('Savunma', Math.floor(p.def)) + row('Kritik', `%${Math.round(p.crit * 100)}`) +
       row('Bekleme', `-%${Math.round((p.cdr || 0) * 100)}`) + row('İskelet', `${game.minions.length}/${game.summonLimit()}`);
-    $('equipSlots').querySelectorAll('.eqSlot').forEach((el) => el.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); this.sel = p.equip[el.dataset.slot] ? { where: 'eq', slot: el.dataset.slot } : null; this.renderInventory(game);
-    }));
+    $('equipSlots').querySelectorAll('.eqSlot').forEach((el) => {
+      const ref = { where: 'eq', slot: el.dataset.slot };
+      this.#dragSource(el.querySelector('.slot'), p.equip[ref.slot] ? ref : null, () => { this.sel = p.equip[ref.slot] ? ref : null; this.renderInventory(game); });
+    });
 
     // Envanter ızgarası
     const grid = $('invGrid');
@@ -548,7 +596,9 @@ export class UI {
       const wrap = document.createElement('div');
       wrap.innerHTML = slotHtml(inv.slots[i], sel?.where === 'inv' && sel.i === i ? 'sel' : '', true);
       const el = wrap.firstChild;
-      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.sel = inv.slots[i] ? { where: 'inv', i } : null; this.renderInventory(game); });
+      el.dataset.i = i;
+      const ref = { where: 'inv', i };
+      this.#dragSource(el, inv.slots[i] ? ref : null, () => { this.sel = inv.slots[i] ? ref : null; this.renderInventory(game); });
       grid.appendChild(el);
     }
     const used = inv.slots.filter(Boolean).length;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
-import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE, SKILLS } from './config.js';
-import { dressHead, dressBody, setRobe, makeStaff } from './necro.js';
+import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE, SKILLS, MAX_LEVEL } from './config.js';
+import { dressHead, dressBody, setRobe, makeStaff, bone, skullMesh, glowTex } from './necro.js';
 
 const tmp = new THREE.Vector3();
 // Silahların eldeki duruşu: elin ucuna göre ek konum (metre) ve dönüş (radyan).
@@ -212,15 +212,19 @@ export class Player extends Actor {
 
   get xpNext() { return 40 + (this.level - 1) * 35; }
 
+  get maxed() { return this.level >= MAX_LEVEL; }
+
   gainXp(n, game) {
+    if (this.maxed) { this.xp = 0; return; }
     this.xp += n;
-    while (this.xp >= this.xpNext) {
+    while (this.xp >= this.xpNext && !this.maxed) {
       this.xp -= this.xpNext; this.level++;
       this.recalc(); this.hp = this.maxHp;
       game.onLevelUp?.(this.level);
       game.world.emit(tmp.set(this.pos.x, 0.3, this.pos.z), { color: 0xffd24a, count: 50, speed: 3, up: 5, gravity: -4, life: 1.2, size: 0.3, spread: 0.8 });
       for (const [id, sk] of Object.entries(SKILLS)) if (sk.lvl === this.level) game.onSkillUnlock(id);
     }
+    if (this.maxed) this.xp = 0;
   }
 
   takeDamage(n, game) {
@@ -439,7 +443,7 @@ export class Monster extends Actor {
     super(def.model, def.size, def.anims, def.measure, { tint: def.tint });
     if (def.weapon) {
       const hand = limbFrame(this.model, 'arm-right');
-      if (hand) attachScaled(this, hand, makeWeaponModel({ model: def.weapon, size: 0.9 }), WEAPON_POSE.sword);
+      if (hand) attachScaled(this, hand, this.weaponObj = makeWeaponModel({ model: def.weapon, size: 0.9 }), WEAPON_POSE.sword);
     }
     if (def.ghost) this.model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.75; o.castShadow = false; } });
     this.type = type; this.def = def; this.zone = zone;
@@ -462,6 +466,103 @@ export class Monster extends Actor {
     this.ring = null;
   }
   get displayName() { return (this.team === 'ally' ? '★ ' : '') + `${this.def.name} Sv.${this.level}`; }
+
+  /**
+   * Diriltilen iskeletin seviye görünümü (her 5 seviyede bir kademe):
+   * 1 (Sv.5) parlayan gözler + kemik omuzluk · 2 (Sv.10) boynuzlu kemik miğfer + kafatası kalkan
+   * 3 (Sv.15) yırtık pelerin + parlayan kılıç · 4 (Sv.20) kemik taç, ruh alevi, daha iri gövde
+   */
+  adornSummon(tier, color = 0x7dffb0) {
+    if (tier <= 0) return;
+    const M = this.model, bm = new THREE.MeshLambertMaterial({ color: 0xe9e2cf });
+    const glowM = new THREE.MeshBasicMaterial({ color });
+    const head = limbFrame(M, 'head'), torso = limbFrame(M, 'torso');
+    const add = (limb, obj) => { obj.traverse((o) => { if (o.isMesh) o.castShadow = true; }); limb.frame.add(obj); };
+    if (head) {
+      const b = head.box, W = b.max.x - b.min.x, H = b.max.y - b.min.y, c = b.getCenter(new THREE.Vector3()), t = W * 0.08;
+      const g = new THREE.Group();
+      // 1: göz çukurlarında ruh ateşi
+      for (const sx of [-1, 1]) {
+        const e = new THREE.Mesh(new THREE.BoxGeometry(W * 0.17, H * 0.12, t * 0.5), glowM);
+        e.position.set(c.x + sx * W * 0.2, b.min.y + H * 0.45, b.max.z + t * 0.05);
+        const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+        h.scale.setScalar(W * 0.5); h.position.copy(e.position).z += t;
+        g.add(e, h);
+      }
+      if (tier >= 2) {
+        // 2: kemik miğfer bandı + iki kıvrık boynuz
+        const hm = new THREE.MeshLambertMaterial({ color: 0x3a3f3a });
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(W * 1.08, t * 2.2, (b.max.z - b.min.z) * 1.08), hm);
+        cap.position.set(c.x, b.max.y - t * 0.3, c.z); g.add(cap);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(t * 1.2, H * 0.32, t), hm);
+        nose.position.set(c.x, b.max.y - H * 0.16, b.max.z + t * 0.3); g.add(nose);
+        for (const sx of [-1, 1]) {
+          const h1 = bone(W * 0.42, t * 1.1, bm); h1.position.set(c.x + sx * W * 0.5, b.max.y - t, c.z); h1.rotation.z = -sx * 1.05; g.add(h1);
+          const h2 = bone(W * 0.3, t * 0.9, bm); h2.position.set(c.x + sx * W * 0.82, b.max.y + W * 0.18, c.z); h2.rotation.z = -sx * 0.2; g.add(h2);
+        }
+      }
+      if (tier >= 4) {
+        // 4: miğferin üstünde kemik taç
+        for (let i = 0; i < 5; i++) {
+          const sp = bone(W * (i === 2 ? 0.5 : 0.34), t * 0.8, bm);
+          sp.position.set(c.x + (i - 2) * W * 0.2, b.max.y + t, c.z + (b.max.z - c.z) * 0.6);
+          sp.rotation.z = -(i - 2) * 0.22;
+          g.add(sp);
+        }
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(W * 0.09), glowM);
+        gem.position.set(c.x, b.max.y + t * 0.2, b.max.z + t * 0.6); g.add(gem);
+      }
+      add(head, g);
+    }
+    // omuzluklar (1) ve kalkan (2)
+    for (const [name, side] of [['arm-left', 1], ['arm-right', -1]]) {
+      const arm = limbFrame(M, name);
+      if (!arm) continue;
+      const b = arm.box, AW = b.max.x - b.min.x, c = b.getCenter(new THREE.Vector3()), g = new THREE.Group();
+      const sk = skullMesh(AW * 0.75);
+      sk.position.set(c.x, b.max.y - AW * 0.15, c.z); sk.rotation.y = side * Math.PI / 2;
+      g.add(sk);
+      const sp = bone(AW * 0.5, AW * 0.14, bm); sp.position.set(c.x + side * AW * 0.2, b.max.y + AW * 0.3, c.z); sp.rotation.z = -side * 0.4; g.add(sp);
+      if (tier >= 2 && name === 'arm-left') {
+        const sh = new THREE.Group();
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(AW * 0.95, AW * 0.95, AW * 0.2, 12), new THREE.MeshLambertMaterial({ color: 0x4a3a2a }));
+        disc.rotation.z = Math.PI / 2; sh.add(disc);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(AW * 0.93, AW * 0.08, 5, 16), bm);
+        rim.rotation.y = Math.PI / 2; sh.add(rim);
+        const boss = skullMesh(AW * 0.55); boss.rotation.y = Math.PI / 2; boss.position.set(AW * 0.12, -AW * 0.35, 0); sh.add(boss);
+        sh.position.set(b.max.x + AW * 0.25, b.min.y + (b.max.y - b.min.y) * 0.4, c.z);
+        g.add(sh);
+      }
+      add(arm, g);
+    }
+    if (torso && tier >= 3) {
+      // 3: sırtta yırtık pelerin şeritleri
+      const b = torso.box, TW = b.max.x - b.min.x, TH = b.max.y - b.min.y, c = b.getCenter(new THREE.Vector3());
+      const cm = new THREE.MeshLambertMaterial({ color: tier >= 4 ? 0x2a1640 : 0x1e3326, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      for (let i = 0; i < 4; i++) {
+        const len = TH * (1.5 + ((i * 7) % 3) * 0.18);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(TW * 0.28, len, TW * 0.04), cm);
+        strip.position.set(c.x + (i - 1.5) * TW * 0.27, b.max.y - len / 2, b.min.z - TW * 0.08 - i % 2 * TW * 0.02);
+        strip.rotation.x = 0.12; strip.rotation.z = (i - 1.5) * 0.06;
+        g.add(strip);
+      }
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(TW * 1.15, TW * 0.12, TW * 0.12), glowM);
+      clasp.position.set(c.x, b.max.y, b.min.z - TW * 0.05); g.add(clasp);
+      add(torso, g);
+      // parlayan kılıç
+      this.weaponObj?.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive?.setHex(color).multiplyScalar(0.45); } });
+    }
+    if (tier >= 4) {
+      // 4: ayaklarda ruh alevi + iri gövde + kemiklerde hafif ışıltı
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+      aura.scale.set(this.def.size * 1.1, this.def.size * 0.7, 1); aura.position.y = this.def.size * 0.25;
+      this.root.add(aura); this.aura = aura;
+      this.model.scale.multiplyScalar(1.1);
+      M.traverse((o) => { if (o.isMesh && !o.material.userData.adorned) { o.material = o.material.clone(); o.material.userData.adorned = true; o.material.emissive?.setHex(color).multiplyScalar(0.12); } });
+    }
+    this.summonTier = tier;
+  }
   get hpRatio() { return this.hp / this.maxHp; }
 
   /** Saldırıya uğradığında: hasar uygula ve saldırgana kilitlen */

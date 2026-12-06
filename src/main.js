@@ -3,7 +3,7 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/cinzel/900.css';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
-import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPCS, BUILDINGS, gearTier } from './config.js';
+import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPCS, BUILDINGS, gearTier, MAX_LEVEL } from './config.js';
 import { makeStaff, setRobe, ROBES, bone, skullMesh, glowTex } from './necro.js';
 import { World, WORLD_MODELS, rng } from './world.js';
 
@@ -126,7 +126,7 @@ class Game {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
-    this.camYaw = Math.PI; this.camPitch = 0.55; this.camDist = 15;
+    this.camYaw = Math.PI; this.camPitch = 0.55; this.camDist = 16.5;
     this.camPos = new THREE.Vector3();
 
     this.monsters = []; // düşman + dost
@@ -304,7 +304,7 @@ class Game {
 
   loadSave(d) {
     const p = this.player;
-    p.level = Math.max(1, d.lvl | 0); p.xp = d.xp || 0;
+    p.level = Math.min(MAX_LEVEL, Math.max(1, d.lvl | 0)); p.xp = p.level >= MAX_LEVEL ? 0 : d.xp || 0;
     const ok = (it) => it && (GEAR[it.id] || ITEMS[it.id]);
     for (const slot of ['weapon', 'armor', 'accessory']) p.equip[slot] = ok(d.equip?.[slot]) ? d.equip[slot] : null;
     if (!p.equip.weapon) p.equip.weapon = { id: CLASSES.necro.weapon, plus: 0 };
@@ -339,7 +339,9 @@ class Game {
 
   onLevelUp(lvl) {
     const sk = Object.values(SKILLS).find((k) => k.lvl === lvl);
-    this.ui.banner(`Seviye ${lvl}`, sk ? `Yeni yetenek: ${sk.name}` : 'Güç damarlarında akıyor', '', 'lvl');
+    const tierUp = lvl % 5 === 0 ? `İskeletlerin daha görkemli (${lvl / 5}. kademe)` : null;
+    const sub = lvl >= MAX_LEVEL ? 'En üst seviyeye ulaştın!' : sk ? `Yeni yetenek: ${sk.name}` : tierUp ?? 'Güç damarlarında akıyor';
+    this.ui.banner(`Seviye ${lvl}`, sub, '', 'lvl');
     this.ui.floatText(this.player.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
     navigator.vibrate?.([30, 30, 60]);
   }
@@ -383,14 +385,14 @@ class Game {
       p.root.rotation.y = Math.PI;
     }
     // geçitten çıkışta kamera çapraz arkada (geçit görüşü kapatmasın)
-    this.camYaw = p.root.rotation.y + Math.PI + (arrive != null ? 1.3 : 0);
+    this.camYaw = p.root.rotation.y + Math.PI;
     p.target = null; p.autoMove = null;
     for (const a of this.followers()) {
       a.pos.set(p.pos.x + (Math.random() - 0.5) * 3, 0, p.pos.z + (Math.random() - 0.5) * 3);
       a.target = null; a.forced = null;
     }
     this.quests.onMap(id);
-    this.pin = null; this.moveYaw = null; this.camFollow = false;
+    this.pin = null; this.moveYaw = null;
     this.camCur = this.camDist;
     this.updateCamera(0, true);
     this.ui.setMap(map);
@@ -641,7 +643,7 @@ class Game {
     if (m.def.summon) {
       this.minions = this.minions.filter((a) => a !== m);
       this.giants = this.giants.filter((a) => a !== m);
-      if (!m.expired) this.ui.log(m.def.giant ? 'Kemik Devi yıkıldı!' : 'Bir iskelet askerin parçalandı.', 'bad');
+      if (!m.expired) this.ui.log(m.def.giant ? 'Kemik Devi yıkıldı!' : 'Bir iskeletin parçalandı.', 'bad');
       return;
     }
     this.kills++;
@@ -694,6 +696,22 @@ class Game {
     this.player.equip[slot] = { id: s.id, plus: s.plus || 0 };
     this.onGearChanged();
     this.ui.log(`${this.gearName(this.player.equip[slot])} kuşanıldı`, 'good');
+  }
+
+  /** Kuşanılı eşyayı çantanın belirli slotuna bırak (orada uygun eşya varsa yer değiştirir) */
+  unequipTo(slot, i) {
+    const inv = this.inventory, t = inv.slots[i];
+    if (t) {
+      if (isGear(t.id) && GEAR[t.id].slot === slot) this.equipFromSlot(i);
+      else this.ui.log('Bu slot dolu.', 'bad');
+      return;
+    }
+    const it = this.player.equip[slot];
+    if (!it) return;
+    if (slot === 'weapon') { this.ui.log('Silahsız kalamazsın.', 'bad'); return; }
+    this.player.equip[slot] = null;
+    inv.slots[i] = { id: it.id, qty: 1, plus: it.plus };
+    this.onGearChanged();
   }
 
   unequip(slot) {
@@ -797,6 +815,7 @@ class Game {
     const m = new Monster('minion', null);
     const mul = this.base.minionMul;
     m.level = L;
+    m.adornSummon(SUMMON.tier(L), this.player.auraColor ?? 0x7dffb0);
     m.maxHp = m.hp = Math.round(SUMMON.hp(L) * mul);
     m.pos.copy(pos);
     m.root.rotation.y = this.player.root.rotation.y;
@@ -824,6 +843,7 @@ class Game {
     this.world.resolve(pos, 0.8);
     const m = new Monster('giant', null);
     m.level = L;
+    m.adornSummon(SUMMON.tier(L), this.player.auraColor ?? 0x7dffb0);
     m.root.rotation.y = p.root.rotation.y;
     this.scene.add(m.root);
     m.becomeAlly(this);
@@ -915,21 +935,17 @@ class Game {
     if (pin) this.ui.log('İşaret konuldu — zemindeki okları takip et', 'loot');
   }
 
-  /** Kamera, bir süre koşunca karakterin arkasına geçer; oyuncu kamerayı sürükleyene kadar orada kalır */
-  autoCamera(dt, mv, dragged) {
+  /** Kamera her zaman karakterin arkasında: karakter döndükçe kamera da döner (serbest bakış yok) */
+  autoCamera(dt, mv) {
     const p = this.player;
     const len = Math.hypot(mv.x, mv.y);
     // Joystick basılı tutulduğu sürece yön, basıldığı andaki kamera açısına göre kalır;
     // böylece kamera arkaya dönerken karakter daire çizmez. Bırakınca yeniden kameraya bağlanır.
-    if (len < 0.15 || dragged || this.moveYaw == null) this.moveYaw = this.camYaw;
-    if (dragged) { this.camFollow = false; this.runT = 0; return; }
-    const moving = len > 0.3 && !p.dead;
-    if (moving) this.runT = (this.runT || 0) + dt; else if (!this.camFollow) this.runT = 0;
-    if (!this.camFollow && this.runT > 1.2) this.camFollow = true;
-    if (!this.camFollow || !moving) return;
+    if (len < 0.15 || this.moveYaw == null) this.moveYaw = this.camYaw;
+    if (p.dead) return;
     const want = p.root.rotation.y + Math.PI;
     const d = ((want - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    this.camYaw += d * Math.min(1, dt * 2.2);
+    this.camYaw += d * Math.min(1, dt * (len > 0.3 ? 2.6 : 1.6));
   }
 
   /* ---------------- Ana döngü ---------------- */
@@ -942,11 +958,8 @@ class Game {
     const p = this.player;
 
     // Kamera (sağ el)
-    const cd = inp.consumeCam();
-    const sens = inp.isTouch ? 0.006 : 0.005;
-    this.autoCamera(dt, inp.getMove(), cd.x !== 0 || cd.y !== 0);
-    this.camYaw -= cd.x * sens;
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch + cd.y * sens * 0.8, 0.12, 1.15);
+    inp.consumeCam(); // serbest kamera kapalı
+    this.autoCamera(dt, inp.getMove());
 
     // Aksiyonlar
     const mv = inp.getMove();
@@ -1046,6 +1059,7 @@ class Game {
   updateCamera(dt, snap = false) {
     const p = this.player.pos;
     const target = new THREE.Vector3(p.x, p.y + 1.5, p.z);
+    const look = new THREE.Vector3(p.x, p.y + 3.4, p.z); // görüş biraz yukarıda: önü daha çok görünür
     const cp = Math.cos(this.camPitch);
     const desired = new THREE.Vector3(
       target.x + Math.sin(this.camYaw) * cp * this.camDist,
@@ -1062,7 +1076,7 @@ class Game {
     if (snap) this.camPos.copy(desired);
     else this.camPos.lerp(desired, 1 - Math.exp(-dt * 14));
     this.camera.position.copy(this.camPos);
-    this.camera.lookAt(target);
+    this.camera.lookAt(look);
   }
 }
 

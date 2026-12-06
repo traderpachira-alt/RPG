@@ -48,22 +48,40 @@ export function dressHead(head) {
     return mesh;
   };
   const t = 0.075 * W; // kumaş kalınlığı
-  const top = b.max.y + t * 0.5;
-  const sideX = W / 2 + t * 0.5;
-  // Tepe, arka ve yanlar kafaya yapışık
-  box(W + t * 2, t, D + t * 1.6, c.x, top, c.z - t * 0.3);
-  box(W + t * 2, H * 0.96, t, c.x, b.min.y + H * 0.5, b.min.z - t * 0.5);
-  for (const sx of [-1, 1]) box(t, H * 0.8, D * 0.92 + t, c.x + sx * sideX, b.min.y + H * 0.56, c.z - D * 0.04);
-  // Alnın üstünde öne taşan saçak (yüze gölge düşürür)
-  box(W + t * 2.2, t * 1.4, t * 1.6, c.x, b.max.y - t * 0.15, b.max.z + t * 0.25, trimMat);
-  // Yanaklara inen kenarlar
-  for (const sx of [-1, 1]) box(t * 1.1, H * 0.55, t * 1.1, c.x + sx * (sideX + t * 0.05), b.min.y + H * 0.55, b.max.z - t * 0.1, trimMat);
-  // Omuzlara dökülen pelerin yakası
-  box(W + t * 2.2, t * 2.2, D + t * 1.4, c.x, b.min.y + t * 0.6, c.z - t * 0.5);
-  // Arkaya düşen sivri uç
-  const tip = box(W * 0.42, W * 0.42, t * 1.6, c.x, top - W * 0.12, b.min.z - t * 1.1);
-  tip.rotation.z = Math.PI / 4;
-  tip.rotation.x = -0.5;
+  const top = b.max.y - t * 0.6; // taç doğrudan kafanın üstüne oturur
+  // Kapüşon kutusu yerine: başın arkasında yelpaze gibi açılan yüksek nekromant yakası.
+  // Sivri, incelen paneller (4 kenarlı koni) kafanın arkasında yarım daire çizer, uçları dışa yatar.
+  const R = Math.max(W, D) * 0.5;
+  const blade = new THREE.ConeGeometry(1, 1, 4, 1);
+  blade.rotateY(Math.PI / 4); blade.translate(0, 0.5, 0);
+  const N = 7;
+  for (let i = 0; i < N; i++) {
+    const a = -1.75 + (i / (N - 1)) * 3.5; // 0 = tam arka
+    const k = 1 - Math.abs(a) / 1.75;     // ortadakiler en uzun
+    const pv = new THREE.Group();
+    pv.position.set(c.x + Math.sin(a) * R, b.min.y + H * 0.08, c.z - Math.cos(a) * R * 0.9);
+    pv.rotation.y = -a;
+    const h = H * (0.75 + k * 0.75), w = W * (0.2 + k * 0.08);
+    const m = new THREE.Mesh(blade, hoodMat);
+    m.scale.set(w, h, t * 2.4);
+    m.rotation.x = -0.32 - (1 - k) * 0.25;
+    m.castShadow = true;
+    pv.add(m);
+    // panel ortasında süs şeridi
+    const s2 = new THREE.Mesh(blade, trimMat);
+    s2.scale.set(w * 0.32, h * 0.92, t * 2.6);
+    s2.rotation.x = m.rotation.x; s2.position.z = t * 0.12;
+    pv.add(s2);
+    g.add(pv);
+  }
+  // Boyunda yuvarlak, kat kat yaka (kutu yerine 10 köşeli halka)
+  for (let j = 0; j < 2; j++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(R * (0.92 - j * 0.1), R * (1.08 - j * 0.1), t * 1.2, 10), j ? trimMat : hoodMat);
+    col.position.set(c.x, b.min.y - t * (1.5 - j * 0.9), c.z - t * 0.3);
+    col.scale.z = D / W;
+    col.castShadow = true;
+    g.add(col);
+  }
   // Gözler: yüzün önünde küçük parlayan kutular + hale
   const eyeMat = new THREE.MeshBasicMaterial({ color: ROBES.novice.eye });
   const haloMat = new THREE.SpriteMaterial({ color: ROBES.novice.eye, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, map: glowTex() });

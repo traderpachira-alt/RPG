@@ -7,11 +7,13 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
   | Yetenek | Seviye | Etki |
   |---|---|---|
   | ⚔ Ruh Büyüsü | 1 | Güdümlü ruh küresi, çarptığı yerde alan hasarı (12 m) |
-  | ☠ Ölü Dirilt | 1 | Topraktan iskelet asker; aynı anda 2→5, Sv.5'ten itibaren tek seferde 2 |
+  | ☠ Ölü Dirilt | 1 | Topraktan iskelet; aynı anda 2→5, Sv.5'ten itibaren tek seferde 2 |
   | ⛨ Kemik Kalkanı | 2 | Etrafında dönen kemikler 10 sn boyunca hasar emer |
   | ✸ Ruh Patlaması | 4 | Çevredeki tüm düşmanlara hasar + geri itme |
   | ❦ Hayat Emme | 6 | Hedefin canını ışınla emer, hasarın %60'ı kadar iyileştirir |
   | ♜ Kemik Devi | 8 | 30 sn yaşayan dev iskelet savaşçı (sınırdan sayılmaz) |
+- **En üst seviye 20.** İskeletler oyuncunun seviyesinde doğar ve her 5 seviyede görünüşleri büyür:
+  Sv.5 göz çukurlarında ruh ateşi + kafatası omuzluk · Sv.10 boynuzlu kemik miğfer + kafatası kalkan · Sv.15 sırtta yırtık pelerin + parlayan kılıç · Sv.20 kemik taç, ayaklarında ruh alevi, daha iri gövde.
 - Dost yakalama yok: ordun yalnızca diriltilen iskeletlerdir. Tek bir **⚑ Saldır ↔ ↩ Geri** tuşuyla yönetilir: ordu boştayken basınca saldırır, savaştayken basınca geri çağırılır.
 - **Haritalar** (geçitlerden geçilir, geçidin yanında 🌀 tuşu çıkar):
   - **Başlangıç Vadisi** — üs, Yaşlı Bekçi + Usta Doran; Arı, Yengeç, Yaban Domuzu
@@ -35,14 +37,15 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
   - Asa: +4 parlayan rün halkaları, +7 kemik kanatlar, +9 etrafında dönen ruh kristalleri; uçtaki ışık her kademede büyür.
   - Cübbe: +4 ışıyan kenar şeritleri ve göz halesi, +7 omuzlarda kafatası ve kemik dikenler, +9 sırtta dönen kemik halesi, taç altın ışıltılı.
   - Takılar: ışıltı halesi, +7/+9'da çevresinde ışık halkaları. İkonlar da kademeye göre değişir.
-- **Nekromant görünümü:** iskelet kafatasından yapılmış **kemik taç** (kemik dikenler, önde kafatası, mücevher), göğüste kaburga kafesi, kafatası kemer tokası. Ruh Mücevheri yetenek bekleme sürelerini %15 kısaltır, Kemik Muska iskelet sınırını artırır.
+- **Nekromant görünümü:** iskelet kafatasından yapılmış **kemik taç** (kemik dikenler, önde kafatası, mücevher), başın arkasında yelpaze gibi açılan sivri, yüksek yaka, göğüste kaburga kafesi, kafatası kemer tokası.
+- **Envanter:** dokun = bilgi kartı, **sürükle-bırak** = taşı. Çanta içinde yer değiştir / yığınları birleştir, eşyayı ekipman yuvasına sürükleyip kuşan, kuşanılanı çantadaki bir yuvaya sürükleyip çıkar. Ruh Mücevheri yetenek bekleme sürelerini %15 kısaltır, Kemik Muska iskelet sınırını artırır.
 
 ## Kontroller
 Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altında, büyük saldırı tuşunun çevresinde iki halkada.
 | | Mobil (yatay) | PC |
 |---|---|---|
 | Hareket | Sol yarıda dokunduğun yerde joystick | WASD / ok tuşları |
-| Kamera (15 m) | Sağ yarıda sürükle | Fare ile sürükle |
+| Kamera (16,5 m) | Otomatik: her zaman karakterin arkasında, karakter döndükçe döner | — |
 | Saldırı | ⚔ (basılı tut = sürekli) | Space / sol tık |
 | Ölü Dirilt | ☠ | R / F |
 | Yetenekler | ⛨ ✸ ❦ ♜ | 1 / 2 / 3 / 4 |
@@ -65,7 +68,7 @@ Mobil ARPG düzeni temel alınarak tasarlandı; tüm çizimler özgün CSS/SVG'd
 - **Harita:** mini haritaya dokununca tüm ada açılır (bölgeler, geçitler, görev hedefi). Haritaya dokunarak **işaret** konur; zemindeki oklar ve ışık sütunu oraya götürür (tekrar dokun / ✕ ile kalkar). Kısayol: M.
 - **Yön gösterici:** aktif görevin hedefi (bölge, bina, NPC ya da başka haritaya giden geçit) zeminde akan altın oklar, hedefte ışık sütunu ve görev kutusunun altında yön oku + mesafe ile gösterilir.
 - **Yetenek kartı:** bir yetenek tuşunu basılı tutunca hasar, süre, bekleme gibi ayrıntılar açılır; bırakınca kapanır (basılı tutunca yetenek harcanmaz, kısa dokunuş kullanır).
-- **Kamera:** bir süre koşunca kamera karakterin arkasına geçer ve sen kamerayı sürükleyene kadar orada kalır.
+- **Kamera:** serbest bakış yok; kamera hep karakterin arkasındadır ve karakter döndükçe onunla döner. Görüş biraz yukarıda, önü daha çok gösterir.
 - **Adalar:** her harita denizle çevrili bir ada; kıyıda kumsal ve köpüren dalgalar var.
 - Yerdeki ekipman nadirlik renginde ışık sütunu yayar. Başlık yazı tipi: Cinzel (OFL).
 

@@ -19,7 +19,7 @@ const PET = { idle: 'idle', walk: 'walk', run: 'run', attack: 'eat', death: null
 export const MONSTERS = {
   // Nekromantın dirilttiği iskelet (statları SUMMON ile seviyeye göre ayarlanır)
   minion: {
-    name: 'İskelet Asker', model: 'k/graveyard/character-skeleton.glb', size: 1.6, level: 1, measure: 'height', summon: true,
+    name: 'İskelet', model: 'k/graveyard/character-skeleton.glb', size: 1.6, level: 1, measure: 'height', summon: true,
     weapon: 'k/mini-dungeon/weapon-sword.glb', tint: 0xcfffe0,
     hp: 55, dmg: 7, speed: 4.4, atkRange: 1.6, atkCd: 1.05, xp: 0, anims: HUMANOID, gear: 0, drops: [],
   },
@@ -225,7 +225,7 @@ for (const [id, m] of Object.entries(MAPS)) m.id = id;
 /* ======================= YETENEKLER ======================= */
 // Seviye atladıkça açılır. key: klavye kısayolu
 export const SKILLS = {
-  summon: { name: 'Ölü Dirilt',    icon: '☠', lvl: 1, key: 'R', desc: 'Yerden iskelet asker diriltir.' },
+  summon: { name: 'Ölü Dirilt',    icon: '☠', lvl: 1, key: 'R', desc: 'Yerden iskelet diriltir. İskeletler her 5 seviyede bir daha görkemli görünür.' },
   shield: { name: 'Kemik Kalkanı', icon: '⛨', lvl: 2, key: '1', cd: 18, dur: 10, absorb: (l) => 30 + l * 10, desc: 'Etrafında dönen kemikler hasarı emer.' },
   nova:   { name: 'Ruh Patlaması', icon: '✸', lvl: 4, key: '2', cd: 10, radius: 5.5, mul: 1.5, desc: 'Çevrendeki tüm düşmanları patlayan ruh dalgasıyla vurur ve iter.' },
   drain:  { name: 'Hayat Emme',    icon: '❦', lvl: 6, key: '3', cd: 12, range: 13, time: 1.6, ticks: 6, mul: 0.55, heal: 0.6, desc: 'Hedefin canını emer, verdiğin hasarın %60\'ı kadar iyileşirsin.' },
@@ -304,16 +304,16 @@ export const SHOP = {
 };
 
 /* ======================= KARAKTER ======================= */
-// Tek karakter: Nekromant. Uzaktan ruh büyüsü atar (alan hasarı), yerden iskelet asker diriltir.
+// Tek karakter: Nekromant. Uzaktan ruh büyüsü atar (alan hasarı), yerden iskelet diriltir.
 export const CLASSES = {
   necro: {
     name: 'Nekromant', icon: '☠', kind: 'orb', hp: 120, dmg: [15, 21], range: 12, cd: 0.75, projSpeed: 19, aoe: 2.2,
-    desc: 'Ölülerin efendisi. Ruh büyüsüyle uzaktan saldırır, yerden iskelet askerler diriltir; güçlendikçe karanlık sanatların yeni sırlarını öğrenir.',
+    desc: 'Ölülerin efendisi. Ruh büyüsüyle uzaktan saldırır, yerden iskeletler diriltir; güçlendikçe karanlık sanatların yeni sırlarını öğrenir.',
     model: 'k/graveyard/character-vampire.glb', weapon: 'staff_bone', armor: 'robe_novice',
   },
 };
 
-// Ölü Dirilt: yerden iskelet asker çağırma
+// Ölü Dirilt: yerden iskelet çağırma
 export const SUMMON = {
   cd: 7,            // bekleme (sn)
   life: 45,         // iskeletin ömrü (sn)
@@ -322,7 +322,10 @@ export const SUMMON = {
   perCast: (lvl) => (lvl >= 5 ? 2 : 1),
   hp: (lvl) => 55 + (lvl - 1) * 16,
   dmg: (lvl) => 7 + Math.round((lvl - 1) * 2.2),
+  tier: (lvl) => Math.min(4, Math.floor(lvl / 5)), // görünüm kademesi: Sv.5/10/15/20
 };
+
+export const MAX_LEVEL = 20;
 
 /* ======================= EKİPMAN ======================= */
 // slot: weapon | armor | accessory · lvl: gereken seviye
