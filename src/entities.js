@@ -465,7 +465,9 @@ export class Monster extends Actor {
     this.mixer.setTime(Math.random() * 2);
     this.ring = null;
   }
-  get displayName() { return (this.team === 'ally' ? '★ ' : '') + `${this.def.name} Sv.${this.level}`; }
+  get name() { return this.title ?? this.def.name; }
+  get spd() { return this.def.speed * (this.speedMul || 1); }
+  get displayName() { return (this.team === 'ally' ? '★ ' : '') + `${this.name} Sv.${this.level}`; }
 
   /**
    * Diriltilen iskeletin seviye görünümü (her 5 seviyede bir kademe):
@@ -568,11 +570,13 @@ export class Monster extends Actor {
   /** Saldırıya uğradığında: hasar uygula ve saldırgana kilitlen */
   takeDamage(n, attacker, game, crit = false) {
     if (this.dead) return;
+    if (this.affix === 'armor') n = Math.max(1, Math.round(n * 0.6));
+    if (this.dmgTakenMul) n = Math.max(1, Math.round(n * this.dmgTakenMul));
     this.hp = Math.max(0, this.hp - n);
     game.ui.floatText(this.pos, crit ? n + '!' : String(n), this.team === 'ally' ? 'player' : crit ? 'crit' : 'enemy', this.def.size + (this.flyBase || 0));
     game.world.emit(tmp.set(this.pos.x, this.flyBase + this.def.size * 0.5, this.pos.z), { color: crit ? 0xffd24a : 0xfff4d8, count: crit ? 16 : 8, speed: crit ? 4 : 3, up: 2.5, life: 0.35, size: crit ? 0.32 : 0.24, spread: 0.3 });
     // geri tepme
-    if (attacker) {
+    if (attacker && !this.def.static && !this.def.boss) {
       tmp.set(this.pos.x - attacker.pos.x, 0, this.pos.z - attacker.pos.z).normalize();
       this.pos.addScaledVector(tmp, 0.25);
     }
@@ -589,6 +593,7 @@ export class Monster extends Actor {
     game.world.emit(tmp.set(this.pos.x, 0.4 + this.flyBase, this.pos.z), { color: 0x9a9184, count: 18, speed: 2.2, up: 1.2, gravity: -1, life: 0.9, size: 0.5, spread: this.def.size * 0.5 });
     this.hitPending = null;
     if (this.actions.death) this.play('death', 0.1);
+    else if (this.def.static) { this.deathTimer = 1.6; }
     else { this.current?.fadeOut(0.2); this.dieSpin = true; }
     game.onMonsterDeath(this, killer);
   }
@@ -641,9 +646,11 @@ export class Monster extends Actor {
         if (t && !t.dead && dist2D(this.pos, t.pos) < this.def.atkRange + t.radius + 0.8) {
           const n = Math.round(this.dmg * (0.85 + Math.random() * 0.3));
           t.takeDamage(n, game.isPlayer(t) ? game : this, game);
+          if (this.affix === 'vamp') this.hp = Math.min(this.maxHp, this.hp + n * 0.6);
         }
       }
     }
+    if (this.def.static) return; // dikilitaş: hareket etmez, saldırmaz
     if (this.lockTimer > 0) return; // saldırı animasyonu sürerken dur
 
     if (this.team === 'ally') this.#allyAI(dt, game);
@@ -672,7 +679,7 @@ export class Monster extends Actor {
   #fight(t, dt, game) {
     const d = dist2D(this.pos, t.pos);
     const reach = this.def.atkRange + t.radius;
-    if (d > reach) { this.#moveTo(t.pos, this.def.speed, dt, game, reach * 0.85); this.play('run'); }
+    if (d > reach) { this.#moveTo(t.pos, this.spd, dt, game, reach * 0.85); this.play('run'); }
     else if (this.atkTimer <= 0) this.#attack(t);
     else { this.faceTowards(angleTo(this.pos, t.pos), dt, 8); this.play('idle'); }
   }
@@ -683,7 +690,7 @@ export class Monster extends Actor {
       // Bölgede gezin
       this.wanderTimer -= dt;
       if (this.wanderPt) {
-        if (this.#moveTo(this.wanderPt, this.def.speed * 0.35, dt, game, 0.2)) { this.wanderPt = null; this.play('idle'); }
+        if (this.#moveTo(this.wanderPt, this.spd * 0.35, dt, game, 0.2)) { this.wanderPt = null; this.play('idle'); }
         else this.play('walk');
       } else if (this.wanderTimer <= 0) {
         const a = Math.random() * Math.PI * 2, r = Math.random() * zone.r * 0.7;
@@ -708,7 +715,7 @@ export class Monster extends Actor {
       return;
     }
     if (this.state === 'return') {
-      if (this.#moveTo(this.home, this.def.speed * 1.2, dt, game, zone.r * 0.5)) { this.state = 'idle'; this.hp = this.maxHp; }
+      if (this.#moveTo(this.home, this.spd * 1.2, dt, game, zone.r * 0.5)) { this.state = 'idle'; this.hp = this.maxHp; }
       else { this.play('run'); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * dt * 0.3); }
     }
   }

@@ -89,7 +89,7 @@ export class Camp {
     const types = [...new Set(reach.flatMap((m) => m.zones.map((z) => z.type)))].filter((t) => MONSTERS[t].level <= lvl + 2 && !MONSTERS[t].boss);
     const pool = ['kill', 'kill', 'any', 'summon', 'bone'];
     if (lvl >= 2) pool.push('upgrade');
-    if (g.stones) pool.push('stone', 'stone');
+    if (lvl >= 2) pool.push('stone');
     const tasks = [];
     const used = new Set();
     while (tasks.length < 3) {

@@ -154,6 +154,8 @@ export class UI {
       el._fill.style.width = (m.hpRatio * 100) + '%';
       const ally = m.team === 'ally';
       if (el._ally !== ally) { el._ally = ally; el.classList.toggle('ally', ally); }
+      const rank = m.def.boss ? 'boss' : m.affix || m.def.static ? 'elite' : '';
+      if (el._rank !== rank) { el._rank = rank; el.classList.toggle('elite', rank === 'elite'); el.classList.toggle('boss', rank === 'boss'); }
       const name = m.displayName;
       if (el._name !== name) { el._name = name; el._lbl.textContent = name; }
     }
@@ -219,8 +221,8 @@ export class UI {
       const w = (t.hpRatio * 100) + '%';
       if (this.tgT !== t) {
         this.tgT = t;
-        $('tgName').textContent = t.def.name; $('tgLvl').textContent = t.level;
-        tf.classList.toggle('elite', !!t.def.boss);
+        $('tgName').textContent = t.name; $('tgLvl').textContent = t.level;
+        tf.classList.toggle('elite', !!(t.def.boss || t.affix || t.def.static));
         const lag = $('tgHpLag'); lag.style.transition = 'none'; lag.style.width = w; void lag.offsetWidth; lag.style.transition = '';
       }
       $('tgHp').style.width = w; $('tgHpLag').style.width = w;
@@ -311,8 +313,14 @@ export class UI {
     }
     for (const m of game.monsters) {
       if (m.dead) continue;
-      ctx.fillStyle = m.team === 'ally' ? '#5fff8a' : (m.state === 'chase' ? '#ff4a3a' : '#b84a3e');
-      ctx.beginPath(); ctx.arc(m.pos.x, m.pos.z, (m.def.boss ? 4 : 2.6) / k, 0, Math.PI * 2); ctx.fill();
+      if (m.def.static) {
+        // dikilitaş: mor elmas
+        const r = 6 / k; ctx.fillStyle = '#c07aff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2 / k;
+        ctx.beginPath(); ctx.moveTo(m.pos.x, m.pos.z - r); ctx.lineTo(m.pos.x + r * 0.7, m.pos.z); ctx.lineTo(m.pos.x, m.pos.z + r); ctx.lineTo(m.pos.x - r * 0.7, m.pos.z); ctx.closePath(); ctx.fill(); ctx.stroke();
+        continue;
+      }
+      ctx.fillStyle = m.team === 'ally' ? '#5fff8a' : m.def.boss ? '#ffb02a' : m.affix ? '#ffe05a' : (m.state === 'chase' ? '#ff4a3a' : '#b84a3e');
+      ctx.beginPath(); ctx.arc(m.pos.x, m.pos.z, (m.def.boss ? 5 : m.affix ? 3.4 : 2.6) / k, 0, Math.PI * 2); ctx.fill();
     }
   }
 

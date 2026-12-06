@@ -8,6 +8,7 @@ export const ITEMS = {
   stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Nadir ruh kristali. Base binalarını geliştirmek için gerekir.' },
   bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
   ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
+  essence: { name: 'Lanetli Öz', model: 'k/platformer/jewel.glb', tint: 0xb04aff, stack: 50, desc: 'Dikilitaşlardan ve patronlardan düşer. +7 ve üstü güçlendirmede gerekir.' },
 };
 
 // Kenney mini karakter animasyonları (insansılar)
@@ -28,6 +29,28 @@ export const MONSTERS = {
     name: 'Kemik Devi', model: 'k/graveyard/character-skeleton.glb', size: 3.0, level: 1, measure: 'height', summon: true, giant: true,
     weapon: 'k/mini-dungeon/weapon-sword.glb', tint: 0xffe6b8,
     hp: 220, dmg: 18, speed: 4.6, atkRange: 2.4, atkCd: 1.4, xp: 0, anims: HUMANOID, gear: 0, drops: [],
+  },
+  // Lanetli Dikilitaş: hareket etmez, vuruldukça etrafına yaratık dalgası çağırır (seviye/can adaya göre ayarlanır)
+  dikilitas: {
+    name: 'Lanetli Dikilitaş', model: 'k/graveyard/pillar-obelisk.glb', size: 3.6, level: 1, measure: 'height', static: true, tint: 0x5a4a78,
+    hp: 600, dmg: 0, speed: 0, atkRange: 0, atkCd: 99, xp: 0, anims: {}, gear: 0, drops: [],
+  },
+  // Bölge patronları
+  queen: {
+    name: 'Kovan Kraliçesi', model: 'k/cube-pets/animal-bee.glb', size: 2.8, level: 6, fly: 1.2, boss: true, tint: 0xffc23a,
+    hp: 1500, dmg: 15, speed: 3.6, atkRange: 2.4, atkCd: 1.3, xp: 420, anims: PET,
+    gear: 1, drops: [['coin', 60, 120, 1], ['stone', 2, 3, 1], ['essence', 1, 2, 1], ['potion', 2, 3, 1]],
+  },
+  bonelord: {
+    name: 'Kemik Lordu', model: 'k/graveyard/character-skeleton.glb', size: 3.6, level: 10, measure: 'height', boss: true, tint: 0xd9c27a,
+    weapon: 'k/mini-dungeon/weapon-sword.glb',
+    hp: 3600, dmg: 27, speed: 3.4, atkRange: 2.6, atkCd: 1.4, xp: 1200, anims: HUMANOID,
+    gear: 1, drops: [['coin', 140, 260, 1], ['stone', 3, 4, 1], ['essence', 2, 3, 1], ['bone', 6, 10, 1]],
+  },
+  bloodlord: {
+    name: 'Kan Lordu', model: 'k/graveyard/character-vampire.glb', size: 3.8, level: 13, measure: 'height', boss: true, tint: 0xff8a8a,
+    hp: 6000, dmg: 38, speed: 4.2, atkRange: 2.8, atkCd: 1.3, xp: 2400, anims: HUMANOID,
+    gear: 1, drops: [['coin', 260, 480, 1], ['stone', 4, 6, 1], ['essence', 3, 4, 1], ['ore', 6, 10, 1]],
   },
   bee: {
     name: 'Arı', model: 'k/cube-pets/animal-bee.glb', size: 1.1, level: 1, fly: 0.9,
@@ -171,6 +194,7 @@ export const MAPS = {
     },
     nature: NATURE_GREEN,
     zones: [
+      { type: 'queen', x: 5, z: 55, r: 12, count: 1, respawn: 240, boss: true },
       { type: 'bee',  x: 28,  z: -20, r: 9,  count: 5, respawn: 12, biome: 'meadow' },
       { type: 'bee',  x: -24, z: -38, r: 8,  count: 4, respawn: 12, biome: 'meadow' },
       { type: 'crab', x: -30, z: 26,  r: 9,  count: 4, respawn: 12, biome: 'pond' },
@@ -189,6 +213,7 @@ export const MAPS = {
     },
     nature: NATURE_GRAVE,
     zones: [
+      { type: 'bonelord', x: 50, z: 20, r: 12, count: 1, respawn: 240, boss: true },
       { type: 'skeleton', x: -32, z: 42,  r: 11, count: 5, respawn: 18, biome: 'graveyard' },
       { type: 'skeleton', x: 34,  z: 46,  r: 10, count: 4, respawn: 18, biome: 'graveyard' },
       { type: 'zombie',   x: -42, z: -18, r: 11, count: 4, respawn: 20, biome: 'graveyard' },
@@ -210,6 +235,7 @@ export const MAPS = {
     },
     nature: NATURE_AUTUMN,
     zones: [
+      { type: 'bloodlord', x: 0, z: -18, r: 12, count: 1, respawn: 240, boss: true },
       { type: 'orc',     x: -36, z: 40,  r: 12, count: 5, respawn: 22, biome: 'orc' },
       { type: 'orc',     x: 40,  z: 30,  r: 12, count: 4, respawn: 22, biome: 'orc' },
       { type: 'tiger',   x: -42, z: -24, r: 11, count: 4, respawn: 26, biome: 'forest' },

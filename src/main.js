@@ -103,6 +103,7 @@ import { Base } from './base.js';
 import { Quests } from './quests.js';
 import { Smith } from './smith.js';
 import { Camp } from './camp.js';
+import { Hunt } from './hunt.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -181,6 +182,7 @@ class Game {
     this.quests = new Quests(this);
     this.smith = new Smith(this);
     this.camp = new Camp(this);
+    this.hunt = new Hunt(this);
     this.skills = new Skills(this);
 
     $('loadTxt').classList.add('hidden');
@@ -375,6 +377,7 @@ class Game {
     this.quests.spawnNpc(this.world, id);
     this.smith.spawn(this.world, id);
     this.camp.spawn(this.world, id);
+    this.hunt.enter();
     this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
     for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
     this.scatterLoot(map);
@@ -489,6 +492,7 @@ class Game {
     m.pos.set(zs.x + Math.cos(a) * r, 0, zs.z + Math.sin(a) * r);
     m.root.rotation.y = Math.random() * Math.PI * 2;
     this.scene.add(m.root);
+    this.hunt.maybeElite(m);
     this.monsters.push(m);
     zs.members.push(m);
     return m;
@@ -667,7 +671,8 @@ class Game {
     this.kills++;
     this.quests.onKill(m.type);
     this.camp.on('kill', m.type);
-    this.player.gainXp(m.def.xp, this);
+    this.player.gainXp(m.xpVal ?? m.def.xp, this);
+    this.hunt.onKill(m);
     if (this.player.target === m) this.player.target = null;
     // Ganimet
     for (const [id, min, max, chance] of m.def.drops) {
@@ -677,7 +682,7 @@ class Game {
         this.dropItem(id, q, m.pos.clone().add(off));
       }
     }
-    if (Math.random() < (m.def.gear || 0)) this.dropGear(m);
+    if (Math.random() < (m.gearChance ?? m.def.gear ?? 0)) this.dropGear(m);
     this.scheduleRespawn(m);
   }
 
@@ -689,6 +694,14 @@ class Game {
     const [id] = pool[Math.floor(Math.random() * pool.length)];
     const plus = Math.random() < 0.25 ? 1 + Math.floor(Math.random() * Math.min(3, m.def.level / 2 + 1)) : 0;
     this.dropItem(id, 1, m.pos.clone().add(new THREE.Vector3((Math.random() - 0.5), 0, (Math.random() - 0.5))), plus);
+  }
+
+  /** Belirli seviyede rastgele bir eşya düşür (maxPlus: en yüksek +) */
+  dropGearAt(lvl, pos, maxPlus = 2) {
+    const pool = Object.entries(GEAR).filter(([, g]) => g.lvl <= lvl && g.lvl >= lvl - 6);
+    if (!pool.length) return;
+    const [id] = pool[Math.floor(Math.random() * pool.length)];
+    this.dropItem(id, 1, pos, Math.floor(Math.random() * (maxPlus + 1)));
   }
 
   scheduleRespawn(m) {
@@ -1040,6 +1053,7 @@ class Game {
 
     for (const m of this.monsters) m.update(dt, this);
     this.skills.update(dt);
+    this.hunt.update(dt);
     this.updateProjectiles(dt);
     this.quests.update(dt, p);
     this.smith.update(dt, p);
