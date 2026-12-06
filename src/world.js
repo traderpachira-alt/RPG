@@ -65,6 +65,8 @@ const PROPS = {
 };
 export const WORLD_MODELS = [...new Set(Object.values(PROPS).map((p) => p[0]))];
 
+import { Island, makeSea } from './island.js';
+
 const WATER_ZONE = (z) => z.biome === 'pond';
 
 const tmp = new THREE.Vector3();
@@ -87,9 +89,11 @@ export class World {
     const hub = map.hub;
     // Yollar: merkezden bölgelere ve geçitlere
     this.paths = [...map.zones, ...map.portals].map((z) => ({ ax: hub.x, az: hub.z, bx: z.x, bz: z.z }));
+    this.island = new Island(map, rng(55 + map.seed));
     this.#sky();
     this.#particles();
     this.#ground();
+    this.#sea();
     this.#water();
     if (!map.base) this.#outpost();
     this.#portals();
@@ -205,7 +209,7 @@ export class World {
     const colors = [];
     const r = rng(7 + this.map.seed);
     const c = new THREE.Color();
-    const dirt = new THREE.Color(this.theme.dirt), dark = new THREE.Color(0x4f4c44), sand = new THREE.Color(0xd8c48e), moss = new THREE.Color(0x5c6a44);
+    const dirt = new THREE.Color(this.theme.dirt), sand0 = new THREE.Color(this.theme.sand ?? 0xd8c48e), dark = new THREE.Color(0x4f4c44), sand = new THREE.Color(0xd8c48e), moss = new THREE.Color(0x5c6a44);
     const hub = this.map.hub;
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -213,8 +217,9 @@ export class World {
       const n = Math.sin(x * 0.09) * Math.cos(z * 0.07) * 0.5 + Math.sin((x + z) * 0.031) * 0.5;
       const v = 0.92 + n * 0.1 + (r() - 0.5) * 0.06;
       c.setRGB(v, v * (1.0 + n * 0.03), v * 0.95);
-      // Harita kenarı: dışarısı karanlık
-      const edge = Math.max(Math.abs(x), Math.abs(z)) - this.half;
+      // Kıyı: kumsal ve suya doğru eğim
+      const sh = this.island.shore(x, z);
+      if (sh > 0) pos.setY(i, -Math.min(3, sh * 0.45));
       // Yollar
       const pd = this.pathDist(x, z);
       if (pd < 2.4) c.lerp(dirt, 0.8 * (1 - Math.max(0, pd - 1.2) / 1.2));
@@ -229,10 +234,12 @@ export class World {
       // Merkez (üs / karakol) alanı
       const dc = Math.hypot(x - hub.x, z - hub.z);
       if (dc < hub.r * 0.75) c.lerp(dirt, 0.6 * Math.min(1, (hub.r * 0.75 - dc) / 4));
-      if (edge > -4) c.multiplyScalar(Math.max(0.35, 1 - (edge + 4) / 14));
+      if (sh > -8) c.lerp(sand0, Math.min(1, (sh + 8) / 5));
+      if (sh > 0) c.multiplyScalar(Math.max(0.55, 1 - sh / 12));
       colors.push(c.r, c.g, c.b);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
     const tex = this.#groundTexture();
     tex.repeat.set(size / 7, size / 7);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
@@ -240,6 +247,14 @@ export class World {
     const ground = new THREE.Mesh(geo, mat);
     ground.receiveShadow = true;
     this.add(ground);
+  }
+
+  /* ---------------- Ada çevresindeki deniz ---------------- */
+  #sea() {
+    const sea = makeSea(this.island, this.theme);
+    this.disposables.push(sea.geo, sea.mat, this.island.tex);
+    this.add(sea.mesh);
+    this.sea = sea;
   }
 
   /* ---------------- Gölet (yengeç bölgesi) ---------------- */
@@ -441,6 +456,7 @@ export class World {
     const blocked = (x, z, pad, big) => {
       const hub = this.map.hub;
       if (Math.hypot(x - hub.x, z - hub.z) < hub.r + 2 + pad) return true; // üs / karakol
+      if (this.island.shore(x, z) > (big ? -6 : -4)) return true; // kumsal ve deniz
       for (const pt of this.map.portals) if (Math.hypot(x - pt.x, z - pt.z) < 7 + pad) return true;
       if (this.pathDist(x, z) < (big ? 3.2 : 1.6)) return true;
       for (const zn of this.zones) {
@@ -619,9 +635,7 @@ export class World {
         pos.z = c.z + (dz / d) * min;
       }
     }
-    const h = this.half - 2;
-    pos.x = THREE.MathUtils.clamp(pos.x, -h, h);
-    pos.z = THREE.MathUtils.clamp(pos.z, -h, h);
+    this.island.clamp(pos, 2.5);
   }
 
   /** Kamera ile karakter arasındaki ağaç/kayaları bulur (kamera bunlardan önce durur) */
@@ -656,6 +670,7 @@ export class World {
         this.emit(tmp.set(pt.x + pt.fwd.z * s, 0.4, pt.z - pt.fwd.x * s), { color: pt.color, count: 1, speed: 0.2, up: 2.2, gravity: 0.3, life: 1.4, size: 0.25, spread: 0.2 });
       }
     }
+    this.sea.mat.uniforms.t.value = this.time;
     if (this.water) this.water.mat.emissive.setHSL(0.55, 0.7, 0.1 + Math.sin(this.time * 1.5) * 0.02);
     this.#updateParticles(dt, target);
   }

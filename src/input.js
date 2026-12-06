@@ -114,7 +114,7 @@ export class Input {
 
   #setupKeyboard() {
     const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'interact', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', KeyZ: 'allyAttack', KeyX: 'allyRecall', KeyR: 'summon', KeyF: 'summon',
-      Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
+      KeyM: 'map', Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.target.tagName === 'INPUT') return;
       this.keys.add(e.code);

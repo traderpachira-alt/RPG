@@ -53,6 +53,10 @@ Mobil ARPG düzeni temel alınarak tasarlandı; tüm çizimler özgün CSS/SVG'd
 - **Başlıklar:** seviye atlama / yeni yetenek, bölgeye giriş, görev; düşük canda kırmızı kenar, hasar alınca titreşim, ölüm ekranı.
 - **Envanter:** karakter bebeği + ekipman slotları, istatistik tablosu, nadirlik çerçeveleri (Sıradan / Büyülü / Nadir / Efsanevi), daha iyi eşyada ▲ işareti, kuşanılanla karşılaştırmalı eşya kartı.
 - **Diyalog:** NPC portreli alt çekmece. **Üs paneli:** bina ikonları ve seviye noktaları.
+- **Harita:** mini haritaya dokununca tüm ada açılır (bölgeler, geçitler, görev hedefi). Haritaya dokunarak **işaret** konur; zemindeki oklar ve ışık sütunu oraya götürür (tekrar dokun / ✕ ile kalkar). Kısayol: M.
+- **Yön gösterici:** aktif görevin hedefi (bölge, bina, NPC ya da başka haritaya giden geçit) zeminde akan altın oklar, hedefte ışık sütunu ve görev kutusunun altında yön oku + mesafe ile gösterilir.
+- **Kamera:** bir süre koşunca kamera karakterin arkasına geçer ve sen kamerayı sürükleyene kadar orada kalır.
+- **Adalar:** her harita denizle çevrili bir ada; kıyıda kumsal ve köpüren dalgalar var.
 - Yerdeki ekipman nadirlik renginde ışık sütunu yayar. Başlık yazı tipi: Cinzel (OFL).
 
 ## Tarayıcıda oyna

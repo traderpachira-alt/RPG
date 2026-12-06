@@ -392,3 +392,41 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #invInfo .cmp { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; }
 #targetFrame.elite .tfName { color: var(--r3); }
 .cSkill > span { display: none; }
+
+/* ---- Sağ/sol üst köşeler kamera alanının üstünde kalsın ---- */
+#topLeft, #topRight { z-index: 3; }
+#mmWrap { cursor: pointer; }
+#mmWrap:active #minimap { transform: scale(.96); }
+
+/* ---- Yön etiketi (görev / işaret) ---- */
+#guideTag { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 8px 3px 6px; width: max-content; max-width: 230px;
+  font-size: 12px; font-weight: 600; color: #ffe39a; text-shadow: 0 1px 2px #000;
+  background: linear-gradient(90deg, rgba(8,5,3,.72), rgba(8,5,3,0)); border-left: 2px solid #ffc94a; }
+#guideTag.pin { color: #b5ecff; border-left-color: #5fd8ff; }
+#guideTag .gArrow { width: 16px; height: 16px; flex: none; transition: transform .12s linear; filter: drop-shadow(0 1px 1px #000); }
+#guideTag span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pinClear { width: 20px; height: 20px; border: none; border-radius: 50%; padding: 4px; color: #b5ecff; background: rgba(0,0,0,.5); flex: none; }
+#pinClear .ic { width: 100%; height: 100%; }
+
+/* ---- Büyük harita ---- */
+#bigMap { position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(10,7,4,.78), rgba(4,2,1,.94)); animation: fadein .18s; }
+@keyframes fadein { from { opacity: 0; } }
+.bmFrame { position: relative; display: flex; gap: 14px; align-items: center; padding: 10px; }
+#bigMapCv { border-radius: 10px; touch-action: none; cursor: crosshair;
+  box-shadow: 0 0 0 2px #0a0604, 0 0 0 5px #8c6a3d, 0 0 0 6px #20160c, 0 10px 30px rgba(0,0,0,.8); }
+.bmHead { position: absolute; left: 50%; top: 2px; transform: translate(-50%, -50%); pointer-events: none; }
+.bmHead span { display: inline-block; font-family: var(--serif); font-weight: 900; font-size: 15px; letter-spacing: 1.5px; color: var(--gold);
+  padding: 4px 18px; background: linear-gradient(#2a1f15, #120c08); box-shadow: 0 0 0 1px #000, 0 0 0 2px #8c6a3d, 0 4px 10px rgba(0,0,0,.6); text-transform: uppercase; }
+#bmClose { position: absolute; right: -4px; top: -4px; }
+.bmSide { width: 150px; display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: var(--text); }
+.bmLeg { display: flex; align-items: center; gap: 8px; }
+.bmLeg i { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px #000; }
+.lg-you { background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); border-radius: 0 !important; }
+.lg-quest { background: #ffc94a; transform: rotate(45deg); border-radius: 2px !important; }
+.lg-pin { background: #5fd8ff; }
+.lg-portal { background: #b07aff; box-shadow: 0 0 0 2px #fff !important; }
+.lg-zone { background: rgba(200,60,40,.6); }
+.bmHint { margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 700px) { .bmSide { display: none; } }
+#guideTag { pointer-events: auto; }

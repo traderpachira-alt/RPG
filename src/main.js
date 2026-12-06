@@ -31,6 +31,7 @@ import { UI, icon, SKILL_ICON } from './ui.js';
 import { Base } from './base.js';
 import { Quests } from './quests.js';
 import { Skills } from './skills.js';
+import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
 
 const SAVE_KEY = 'ruhavcisi.save.v1';
@@ -194,6 +195,9 @@ class Game {
     $('loading').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('btnFull').addEventListener('click', () => this.fullscreen());
+    // Tam ekranı desteklemeyen tarayıcılarda (ör. iPhone Safari) tuşu gizle
+    if (!document.fullscreenEnabled && !document.documentElement.requestFullscreen) $('btnFull').classList.add('hidden');
+    this.guide = new Guide(this.scene);
     $('baseClose').addEventListener('click', () => this.closeBase());
     this.ui.refreshSkills(true);
     this.ui.setPortraits({ npc: this.npcPortrait() });
@@ -303,6 +307,7 @@ class Game {
       a.target = null; a.forced = null;
     }
     this.quests.onMap(id);
+    this.pin = null; this.moveYaw = null; this.camFollow = false;
     this.camCur = this.camDist;
     this.updateCamera(0, true);
     this.ui.setMap(map);
@@ -808,6 +813,29 @@ class Game {
     for (const a of this.followers()) a.pos.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z + (Math.random() - 0.5) * 3 - 2);
   }
 
+  /** Haritaya konan işaret (null: kaldır) */
+  setPin(pin) {
+    this.pin = pin;
+    if (pin) this.ui.log('İşaret konuldu — zemindeki okları takip et', 'loot');
+  }
+
+  /** Kamera, bir süre koşunca karakterin arkasına geçer; oyuncu kamerayı sürükleyene kadar orada kalır */
+  autoCamera(dt, mv, dragged) {
+    const p = this.player;
+    const len = Math.hypot(mv.x, mv.y);
+    // Joystick basılı tutulduğu sürece yön, basıldığı andaki kamera açısına göre kalır;
+    // böylece kamera arkaya dönerken karakter daire çizmez. Bırakınca yeniden kameraya bağlanır.
+    if (len < 0.15 || dragged || this.moveYaw == null) this.moveYaw = this.camYaw;
+    if (dragged) { this.camFollow = false; this.runT = 0; return; }
+    const moving = len > 0.3 && !p.dead;
+    if (moving) this.runT = (this.runT || 0) + dt; else if (!this.camFollow) this.runT = 0;
+    if (!this.camFollow && this.runT > 1.2) this.camFollow = true;
+    if (!this.camFollow || !moving) return;
+    const want = p.root.rotation.y + Math.PI;
+    const d = ((want - this.camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    this.camYaw += d * Math.min(1, dt * 2.2);
+  }
+
   /* ---------------- Ana döngü ---------------- */
   frame() {
     const dt = Math.min(0.05, this.clock.getDelta());
@@ -820,15 +848,17 @@ class Game {
     // Kamera (sağ el)
     const cd = inp.consumeCam();
     const sens = inp.isTouch ? 0.006 : 0.005;
+    this.autoCamera(dt, inp.getMove(), cd.x !== 0 || cd.y !== 0);
     this.camYaw -= cd.x * sens;
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + cd.y * sens * 0.8, 0.12, 1.15);
 
     // Aksiyonlar
     const mv = inp.getMove();
     if (inp.pressed.has('bag')) this.ui.toggleInventory();
+    if (inp.pressed.has('map')) this.ui.toggleMap();
     if (inp.pressed.has('attack') || inp.held.has('attack')) p.tryAttack(this);
     if (inp.pressed.has('roll')) {
-      const s = Math.sin(this.camYaw), c = Math.cos(this.camYaw);
+      const s = Math.sin(this.moveYaw), c = Math.cos(this.moveYaw);
       const dir = new THREE.Vector3(-mv.y * s + mv.x * c, 0, -mv.y * c - mv.x * s);
       p.tryRoll(this, dir);
     }
@@ -840,7 +870,7 @@ class Game {
     if (inp.pressed.has('allyRecall')) this.allyCommand('recall');
     inp.endFrame();
 
-    p.update(dt, mv, this.camYaw, this);
+    p.update(dt, mv, this.moveYaw, this);
     // yumuşak hedef: hedef yoksa yakındaki düşmanı göster
     if (!p.target || p.target.dead || p.target.team !== 'enemy' || dist2D(p.pos, p.target.pos) > 12) p.target = this.nearestEnemy(p.pos, 6);
 
@@ -848,6 +878,11 @@ class Game {
     this.skills.update(dt);
     this.updateProjectiles(dt);
     this.quests.update(dt, p);
+    // Yön gösterici: işaret öncelikli, yoksa görev hedefi
+    this.questGoal = questTarget(this);
+    if (this.pin && dist2D(p.pos, this.pin) < 4) { this.setPin(null); this.ui.log('İşarete ulaştın.', 'good'); }
+    this.guideTarget = this.pin ? { ...this.pin, r: 3, kind: 'pin', label: 'İşaret' } : this.questGoal ? { ...this.questGoal, kind: 'quest' } : null;
+    this.guide.update(dt, p, this.guideTarget);
     if (this.world.map.base) this.base.update(dt);
     // Yakındaki etkileşim (NPC / bina / geçit)
     this.interactTarget = this.findInteract();

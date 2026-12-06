@@ -166,7 +166,8 @@ export const MAPS = {
     theme: {
       horizon: 0xcfe3ee, top: 0x4f97d9, mid: 0x9cc9ea, fog: [55, 130],
       hemi: [0xdff0ff, 0x5a6b3a, 1.15], sun: [0xffe9c4, 2.3], ground: { base: '#7f9c5a', hue: 80, sat: 28 },
-      dirt: 0xb59a6a, wisps: null,
+      dirt: 0xb59a6a, wisps: null, sand: 0xe3d29c,
+      water: { shallow: 0x6fd8d2, deep: 0x2479ad, foam: 0xf6fdff },
     },
     nature: NATURE_GREEN,
     zones: [
@@ -183,7 +184,8 @@ export const MAPS = {
     theme: {
       horizon: 0x6d6a88, top: 0x23203f, mid: 0x55527a, fog: [32, 100],
       hemi: [0xa6a4d8, 0x2e2b33, 1.0], sun: [0xcfc4ff, 1.35], ground: { base: '#59664a', hue: 95, sat: 14 },
-      dirt: 0x6a5d4a, wisps: 0xb07aff,
+      dirt: 0x6a5d4a, wisps: 0xb07aff, sand: 0x8a8576,
+      water: { shallow: 0x4f7c86, deep: 0x1a2742, foam: 0xc9d3ea },
     },
     nature: NATURE_GRAVE,
     zones: [
@@ -203,7 +205,8 @@ export const MAPS = {
     theme: {
       horizon: 0xf1d2b0, top: 0x5b86c9, mid: 0xe8c39c, fog: [45, 118],
       hemi: [0xffe6cc, 0x6a4a2a, 1.1], sun: [0xffc58a, 2.3], ground: { base: '#93884e', hue: 48, sat: 34 },
-      dirt: 0xa5764a, wisps: 0xffb04a,
+      dirt: 0xa5764a, wisps: 0xffb04a, sand: 0xdcb886,
+      water: { shallow: 0x62c8c0, deep: 0x23688f, foam: 0xfff6e8 },
     },
     nature: NATURE_AUTUMN,
     zones: [
