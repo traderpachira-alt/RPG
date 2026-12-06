@@ -60,7 +60,9 @@ export class Camp {
 
   render() {
     if (!this.open) return;
-    if (this.open === 'travel') this.#renderTravel(); else this.#renderDaily();
+    if (this.open === 'travel') this.#renderTravel();
+    else if (this.open === 'mount') this.game.mount.render($('campBody'), $('campTitle'));
+    else this.#renderDaily();
   }
 
   /* ---------- Işınlanma ---------- */

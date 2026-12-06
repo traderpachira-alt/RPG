@@ -7,6 +7,8 @@ export const ITEMS = {
   potion: { name: 'Can İksiri',  model: 'k/platformer/heart.glb',           stack: 20,   desc: '40 can yeniler. (Q)', usable: true },
   stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Nadir ruh kristali. Base binalarını geliştirmek için gerekir.' },
   bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
+  horsebone: { name: 'Küheylan Kemiği', model: 'k/food/fish-bones.glb', tint: 0xbfe8d0, stack: 20, desc: 'Ölü bir savaş atının kemiği. Lanetli Mezarlık yaratıklarından düşer.' },
+  mane:   { name: 'Gölge Yelesi', model: 'k/tower-defense/detail-crystal.glb', tint: 0x4dff9a, stack: 5, desc: 'Ruh alevinden bir yele. Elit, patron ya da Lanetli Dikilitaştan düşer.' },
   ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
   book:    { name: 'Ruh Kitabı', model: 'k/platformer/star.glb', tint: 0x7fd6ff, stack: 20, desc: 'Sv.10 olan bir yeteneği ustalaştırır (Karakter paneli › Yetenekler).' },
   bio_bee:   { name: 'Arı İğnesi',    model: 'k/platformer/jewel.glb', tint: 0xffd23a, stack: 50, desc: 'Biyolog araştırması için.' },

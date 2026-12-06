@@ -1,3 +1,4 @@
+import { MOUNT } from './mount.js';
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
 import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE, SKILLS, MAX_LEVEL } from './config.js';
@@ -133,7 +134,7 @@ export class Player extends Actor {
     const cls = CLASSES[clsId];
     super(cls.model, 1.8, {
       idle: 'idle', run: 'sprint', walk: 'walk', attack: 'holding-right-shoot',
-      roll: 'jump', death: 'die', summon: 'interact-right',
+      roll: 'jump', death: 'die', summon: 'interact-right', ride: 'sit',
     }, 'height', { recolor: 'robe_novice' });
     this.actions.summon?.setLoop(THREE.LoopOnce, 1);
     this.actions.attack2?.setLoop(THREE.LoopOnce, 1);
@@ -295,7 +296,7 @@ export class Player extends Actor {
       tmp.set(dx, 0, dz).normalize();
       this.autoMove = null;
       if (this.atkLock <= 0) {
-        const speed = PLAYER.speed * Math.min(1, len * 1.2);
+        const speed = PLAYER.speed * (this.mounted ? MOUNT.speed : 1) * Math.min(1, len * 1.2);
         this.pos.addScaledVector(tmp, speed * dt);
         this.faceTowards(Math.atan2(tmp.x, tmp.z), dt);
         moving = true;
@@ -311,7 +312,7 @@ export class Player extends Actor {
         const d = dist2D(this.pos, t.pos);
         if (d > this.range + t.radius - 0.4) {
           tmp.set(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z).normalize();
-          this.pos.addScaledVector(tmp, PLAYER.speed * dt);
+          this.pos.addScaledVector(tmp, PLAYER.speed * (this.mounted ? MOUNT.speed : 1) * dt);
           this.faceTowards(Math.atan2(tmp.x, tmp.z), dt);
           moving = true;
         } else this.autoMove = null;
@@ -319,7 +320,8 @@ export class Player extends Actor {
     }
     game.world.resolve(this.pos, this.radius);
 
-    if (this.atkLock <= 0) this.play(moving ? 'run' : 'idle');
+    this.moving = moving;
+    if (this.atkLock <= 0) this.play(this.mounted ? 'ride' : moving ? 'run' : 'idle');
   }
 
   /**

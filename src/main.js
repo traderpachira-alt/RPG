@@ -1,3 +1,4 @@
+import { Mount } from './mount.js';
 import * as THREE from 'three';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
@@ -185,6 +186,7 @@ class Game {
     this.quests = new Quests(this);
     this.smith = new Smith(this);
     this.camp = new Camp(this);
+    this.mount = new Mount(this);
     this.hunt = new Hunt(this);
     this.dungeon = new Dungeon(this);
     this.progress = new Progress(this);
@@ -307,7 +309,7 @@ class Game {
     const data = {
       v: 1, map: this.mapId, lvl: p.level, xp: p.xp, equip: p.equip,
       inv: { slots: this.inventory.slots, gold: this.inventory.gold },
-      base: this.base.levels, quest: this.quests.serialize(), daily: this.camp.serialize(), prog: this.progress.serialize(), kills: this.kills, t: Date.now(),
+      base: this.base.levels, quest: this.quests.serialize(), daily: this.camp.serialize(), prog: this.progress.serialize(), mount: this.mount.serialize(), kills: this.kills, t: Date.now(),
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* depolama kapalı olabilir */ }
   }
@@ -326,6 +328,7 @@ class Game {
     this.quests.load(d.quest);
     this.camp.load(d.daily);
     this.progress.load(d.prog);
+    this.mount.load(d.mount);
     this.kills = d.kills || 0;
     this.applyProgress();
     p.refreshVisuals();
@@ -389,6 +392,7 @@ class Game {
     this.projectiles = [];
     this.skills.reset();
     this.closeBase(); this.quests.close(); this.smith.close(); this.camp.close();
+    if (map.dungeon) this.mount.ride(false);
     if (this.world) this.world.dispose();
     this.mapId = id;
     this.world = new World(this.scene, map);
@@ -399,7 +403,8 @@ class Game {
       this.quests.spawnNpc(this.world, id);
       this.smith.spawn(this.world, id);
       this.camp.spawn(this.world, id);
-    } else { this.smith.npc = null; this.camp.way = this.camp.board = null; }
+      this.mount.spawn(this.world, id);
+    } else { this.smith.npc = null; this.camp.way = this.camp.board = null; this.mount.stable = null; }
     this.hunt.enter();
     this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
     for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
@@ -480,6 +485,7 @@ class Game {
     if (this.smith.near(pos)) return { kind: 'smith', label: 'Demirci' };
     if (this.camp.nearWay(pos)) return { kind: 'way', label: 'Işınlan' };
     if (this.dungeon.nearGate(pos)) return { kind: 'gate', label: this.dungeon.gateLabel };
+    if (this.mount.nearStable(pos)) return { kind: 'stable', label: this.mount.label };
     if (this.camp.nearBoard(pos)) return { kind: 'board', label: this.camp.readyCount ? 'Günlük · Ödül!' : 'Günlük' };
     const b = this.world.map.base ? this.base.nearest(pos) : null;
     if (b) return { kind: 'build', key: b, label: BUILDINGS[b].name };
@@ -497,6 +503,7 @@ class Game {
     else if (it.kind === 'way') this.camp.show('travel');
     else if (it.kind === 'gate') this.dungeon.useGate();
     else if (it.kind === 'board') this.camp.show('daily');
+    else if (it.kind === 'stable') this.camp.show('mount');
     else if (it.kind === 'build') this.openBase(it.key);
     else if (it.kind === 'portal') this.travel(it.pt);
   }
@@ -714,6 +721,7 @@ class Game {
     this.camp.on('kill', m.type);
     this.player.gainXp(m.xpVal ?? m.def.xp, this);
     this.hunt.onKill(m);
+    this.mount.onKill(m);
     // biyolog parçası ve ruh kitabı
     const bio = this.progress.bioDrop(m.type);
     if (bio) this.dropItem(bio, 1, m.pos.clone().add(new THREE.Vector3(0.5, 0, -0.5)));
@@ -1139,6 +1147,7 @@ class Game {
     if (inp.pressed.has('bag')) this.ui.toggleInventory();
     if (inp.pressed.has('map')) this.ui.toggleMap();
     if (inp.pressed.has('char')) this.progress.toggle();
+    if (inp.pressed.has('mount')) this.mount.toggle();
     if (inp.pressed.has('attack') || inp.held.has('attack')) p.tryAttack(this);
     if (inp.pressed.has('summon')) this.trySummon();
     for (const id of ['shield', 'nova', 'drain', 'giant']) if (inp.pressed.has(id)) this.skills.cast(id);
@@ -1148,6 +1157,7 @@ class Game {
     inp.endFrame();
 
     p.update(dt, mv, this.moveYaw, this);
+    this.mount.update(dt);
     // yumuşak hedef: hedef yoksa yakındaki düşmanı göster
     if (!p.target || p.target.dead || p.target.team !== 'enemy' || dist2D(p.pos, p.target.pos) > 12) p.target = this.nearestEnemy(p.pos, 6);
 
@@ -1169,7 +1179,7 @@ class Game {
     if (this.ui.baseOpen && this.interactTarget?.kind !== 'build') this.closeBase();
     if (this.ui.dialogOpen && this.interactTarget?.kind !== 'npc') this.quests.close();
     if (this.smith.open && this.interactTarget?.kind !== 'smith') this.smith.close();
-    if (this.camp.open && !(this.interactTarget?.kind === 'way' && this.camp.open === 'travel') && !(this.interactTarget?.kind === 'board' && this.camp.open === 'daily')) this.camp.close();
+    if (this.camp.open && !(this.interactTarget?.kind === 'way' && this.camp.open === 'travel') && !(this.interactTarget?.kind === 'board' && this.camp.open === 'daily') && !(this.interactTarget?.kind === 'stable' && this.camp.open === 'mount')) this.camp.close();
     this.saveTimer -= dt;
     if (this.saveTimer <= 0) { this.saveTimer = 20; this.save(); }
     // Ölüleri temizle

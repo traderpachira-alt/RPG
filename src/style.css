@@ -587,3 +587,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .setTag { color: #7cf09a; font-style: normal; }
 .smCost.yield { color: var(--muted); }
 #smithTabs button { padding: 6px 9px; white-space: nowrap; }
+#btnMount.on { color: #7dffb8; box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a8f62, 0 0 10px #4dff9a88; }
+.cpIc { width: 28px; height: 28px; flex: none; }
+.cpProg { margin-left: auto; font-weight: 700; color: var(--gold); }
+.cpFoot { margin-top: 10px; display: flex; justify-content: flex-end; }
