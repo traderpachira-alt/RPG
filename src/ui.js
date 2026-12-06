@@ -177,6 +177,9 @@ export class UI {
       const el = $(SKILL_BTN[id]);
       if (!el) continue;
       el.classList.toggle('locked', lvl < s.lvl);
+      const rk = this.game.progress?.skills[id] || 1;
+      el.classList.toggle('rkM', rk > 10 && rk < 15);
+      el.classList.toggle('rkG', rk >= 15);
       if (fresh === id) { el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
     }
   }
@@ -212,6 +215,8 @@ export class UI {
     $('goldTxt').textContent = inv.gold;
     $('potionCount').textContent = inv.count('potion');
     if (this.lastLvl !== p.level) { this.lastLvl = p.level; this.refreshSkills(); }
+    const pts = !!game.progress?.unspent;
+    if (this.ptsShown !== pts) { this.ptsShown = pts; $('portrait').classList.toggle('pts', pts); }
 
     // Hedef çerçevesi (üst orta) — gecikmeli hasar şeridi
     const t = p.target;
@@ -466,7 +471,7 @@ export class UI {
       type = action === 'summon' ? 'Temel yetenek · Çağırma' : `Yetenek · Sv.${sk.lvl}`;
       if (p.level < sk.lvl) lock = `Sv.${sk.lvl}'de açılır`;
       if (action === 'summon') {
-        const lim = g.summonLimit(), mm = g.base.minionMul || 1;
+        const lim = g.summonLimit(), mm = g.minionMul();
         stats = [['Aynı anda', `${lim} iskelet`], ['Her kullanımda', `${SUMMON.perCast(p.level)} iskelet`],
           ['İskelet canı', Math.round(SUMMON.hp(p.level) * mm)], ['İskelet hasarı', Math.round(SUMMON.dmg(p.level) * mm)],
           ['Ömür', sec(SUMMON.life + (g.base.lifeBonus || 0))], ['Bekleme', sec(g.summonCd())]];

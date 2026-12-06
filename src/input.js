@@ -129,7 +129,7 @@ export class Input {
 
   #setupKeyboard() {
     const bind = { Space: 'attack', KeyE: 'interact', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', KeyZ: 'ally', KeyX: 'ally', KeyR: 'summon', KeyF: 'summon',
-      KeyM: 'map', KeyG: 'autowalk', Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
+      KeyM: 'map', KeyG: 'autowalk', KeyC: 'char', Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.target.tagName === 'INPUT') return;
       this.keys.add(e.code);

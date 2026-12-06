@@ -51,7 +51,7 @@ export class Skills {
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06;
     bones.add(ring);
     g.scene.add(bones);
-    const max = s.absorb(p.level);
+    const max = Math.round(s.absorb(p.level) * g.progress.skillMul('shield'));
     this.shield = { hp: max, max, t: s.dur, bones, ring, mat };
     p.play('summon', 0.08, true); p.atkLock = 0.35;
     g.world.emit(tmp.set(p.pos.x, 1, p.pos.z), { color: 0xf1ead6, count: 30, speed: 3, up: 2, gravity: -2, life: 0.7, size: 0.25, spread: 0.6 });
@@ -109,7 +109,7 @@ export class Skills {
       tmp.set(m.pos.x - p.pos.x, 0, m.pos.z - p.pos.z).normalize();
       m.pos.addScaledVector(tmp, 1.6);
       g.world.resolve(m.pos, m.radius);
-      m.takeDamage(Math.round(n * s.mul), p, g, crit);
+      m.takeDamage(Math.round(n * s.mul * g.progress.skillMul('nova')), p, g, crit);
       hits++;
     }
     if (!hits) g.ui.log('Ruh Patlaması boşa gitti.', '');
@@ -173,7 +173,7 @@ export class Skills {
       if (d.tick <= 0) {
         d.tick = s.time / s.ticks;
         const { n, crit } = p.rollDmg();
-        const dmg = Math.round(n * s.mul);
+        const dmg = Math.round(n * s.mul * g.progress.skillMul('drain'));
         t.takeDamage(dmg, p, g, crit);
         const heal = Math.min(p.maxHp - p.hp, Math.round(dmg * s.heal));
         if (heal > 0) { p.hp += heal; g.ui.floatText(p.pos, '+' + heal, 'heal'); }

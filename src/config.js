@@ -8,6 +8,13 @@ export const ITEMS = {
   stone:  { name: 'Ruh Taşı',    model: 'k/tower-defense/detail-crystal.glb', stack: 20, desc: 'Nadir ruh kristali. Base binalarını geliştirmek için gerekir.' },
   bone:   { name: 'Kemik',       model: 'k/food/fish-bones.glb',            stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
   ore:    { name: 'Maden',       model: 'k/survival/resource-stone.glb',    stack: 99,   desc: 'Güçlendirme ve base inşasında kullanılır.' },
+  book:    { name: 'Ruh Kitabı', model: 'k/platformer/star.glb', tint: 0x7fd6ff, stack: 20, desc: 'Sv.10 olan bir yeteneği ustalaştırır (Karakter paneli › Yetenekler).' },
+  bio_bee:   { name: 'Arı İğnesi',    model: 'k/platformer/jewel.glb', tint: 0xffd23a, stack: 50, desc: 'Biyolog araştırması için.' },
+  bio_bone:  { name: 'Çürük Kemik',   model: 'k/food/fish-bones.glb',  tint: 0x9aa870, stack: 50, desc: 'Biyolog araştırması için.' },
+  bio_ghost: { name: 'Hayalet Özü',   model: 'k/platformer/jewel.glb', tint: 0xbfe8ff, stack: 50, desc: 'Biyolog araştırması için.' },
+  bio_orc:   { name: 'Ork Dişi',      model: 'k/food/fish-bones.glb',  tint: 0x8ac060, stack: 50, desc: 'Biyolog araştırması için.' },
+  bio_tiger: { name: 'Kaplan Pençesi', model: 'k/platformer/star.glb', tint: 0xff9a3a, stack: 50, desc: 'Biyolog araştırması için.' },
+  bio_blood: { name: 'Vampir Dişi',   model: 'k/platformer/jewel.glb', tint: 0xff2a4a, stack: 50, desc: 'Biyolog araştırması için.' },
   essence: { name: 'Lanetli Öz', model: 'k/platformer/jewel.glb', tint: 0xb04aff, stack: 50, desc: 'Dikilitaşlardan ve patronlardan düşer. +7 ve üstü güçlendirmede gerekir.' },
 };
 

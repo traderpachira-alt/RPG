@@ -105,6 +105,7 @@ import { Smith } from './smith.js';
 import { Camp } from './camp.js';
 import { Hunt } from './hunt.js';
 import { Dungeon, DAILY_RUNS } from './dungeon.js';
+import { Progress } from './progress.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -185,6 +186,8 @@ class Game {
     this.camp = new Camp(this);
     this.hunt = new Hunt(this);
     this.dungeon = new Dungeon(this);
+    this.progress = new Progress(this);
+    $('portrait').addEventListener('click', () => this.progress.toggle());
     this.skills = new Skills(this);
 
     $('loadTxt').classList.add('hidden');
@@ -303,7 +306,7 @@ class Game {
     const data = {
       v: 1, map: this.mapId, lvl: p.level, xp: p.xp, equip: p.equip,
       inv: { slots: this.inventory.slots, gold: this.inventory.gold },
-      base: this.base.levels, quest: this.quests.serialize(), daily: this.camp.serialize(), kills: this.kills, t: Date.now(),
+      base: this.base.levels, quest: this.quests.serialize(), daily: this.camp.serialize(), prog: this.progress.serialize(), kills: this.kills, t: Date.now(),
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* depolama kapalı olabilir */ }
   }
@@ -321,6 +324,7 @@ class Game {
     for (const k of Object.keys(this.base.levels)) this.base.levels[k] = Math.min(3, d.base?.[k] | 0);
     this.quests.load(d.quest);
     this.camp.load(d.daily);
+    this.progress.load(d.prog);
     this.kills = d.kills || 0;
     p.recalc();
     p.refreshVisuals();
@@ -331,8 +335,21 @@ class Game {
     const p = this.player;
     p.baseHp = this.base.hpBonus;
     p.spellMul = this.base.spellMul;
-    p.recalc();
+    this.applyProgress();
   }
+
+  /** Stat puanları, biyolog ve eşya bonuslarını oyuncuya uygula */
+  applyProgress() {
+    const p = this.player, b = this.progress.bonus();
+    const gb = this.gearBonus?.() || {};
+    for (const [k, v] of Object.entries(gb)) b[k] = (b[k] || 0) + v;
+    p.extra = b;
+    p.recalc();
+    this.progress.render();
+  }
+  /** İskelet gücü çarpanı: üs × Ruh statı/biyolog × Ölü Dirilt ustalığı */
+  minionMul(skill = 'summon') { return this.base.minionMul * (1 + (this.player.extra?.minion || 0)) * this.progress.skillMul(skill); }
+  onSkillRank() { this.ui.refreshSkills(); this.applyProgress(); }
 
   onBaseChanged() {
     this.applyBase();
@@ -346,8 +363,9 @@ class Game {
 
   onLevelUp(lvl) {
     const sk = Object.values(SKILLS).find((k) => k.lvl === lvl);
+    this.progress.render();
     const tierUp = lvl % 5 === 0 ? `İskeletlerin daha görkemli (${lvl / 5}. kademe)` : null;
-    const sub = lvl >= MAX_LEVEL ? 'En üst seviyeye ulaştın!' : sk ? `Yeni yetenek: ${sk.name}` : tierUp ?? 'Güç damarlarında akıyor';
+    const sub = lvl >= MAX_LEVEL ? 'En üst seviyeye ulaştın!' : sk ? `Yeni yetenek: ${sk.name}` : tierUp ?? '+3 stat ve +1 yetenek puanı · portreye dokun';
     this.ui.banner(`Seviye ${lvl}`, sub, '', 'lvl');
     this.ui.floatText(this.player.pos, 'SEVİYE ATLADI!', 'heal', 2.4);
     navigator.vibrate?.([30, 30, 60]);
@@ -695,6 +713,11 @@ class Game {
     this.camp.on('kill', m.type);
     this.player.gainXp(m.xpVal ?? m.def.xp, this);
     this.hunt.onKill(m);
+    // biyolog parçası ve ruh kitabı
+    const bio = this.progress.bioDrop(m.type);
+    if (bio) this.dropItem(bio, 1, m.pos.clone().add(new THREE.Vector3(0.5, 0, -0.5)));
+    const bookCh = m.def.boss ? 0.5 : m.def.static ? 0.3 : m.affix ? 0.05 : this.dungeon.active ? 0.015 : 0.002;
+    if (this.player.level >= 8 && Math.random() < bookCh) this.dropItem('book', 1, m.pos.clone().add(new THREE.Vector3(-0.5, 0, 0.5)));
     if (this.player.target === m) this.player.target = null;
     // Ganimet
     for (const [id, min, max, chance] of m.def.drops) {
@@ -868,7 +891,7 @@ class Game {
   raiseSkeleton(pos, target) {
     const L = this.player.level;
     const m = new Monster('minion', null);
-    const mul = this.base.minionMul;
+    const mul = this.minionMul();
     m.level = L;
     m.adornSummon(SUMMON.tier(L), this.player.auraColor ?? 0x7dffb0);
     m.maxHp = m.hp = Math.round(SUMMON.hp(L) * mul);
@@ -891,7 +914,7 @@ class Game {
 
   /** Kemik Devi: büyük, güçlü, kısa ömürlü (sınırdan sayılmaz) */
   raiseGiant() {
-    const p = this.player, L = p.level, mul = this.base.minionMul;
+    const p = this.player, L = p.level, mul = this.minionMul('giant');
     for (const g of this.giants) { g.expired = true; g.die(this, null); }
     p.castSummon();
     const fwd = new THREE.Vector3(Math.sin(p.root.rotation.y), 0, Math.cos(p.root.rotation.y));
@@ -1067,6 +1090,7 @@ class Game {
     }
     if (inp.pressed.has('bag')) this.ui.toggleInventory();
     if (inp.pressed.has('map')) this.ui.toggleMap();
+    if (inp.pressed.has('char')) this.progress.toggle();
     if (inp.pressed.has('attack') || inp.held.has('attack')) p.tryAttack(this);
     if (inp.pressed.has('summon')) this.trySummon();
     for (const id of ['shield', 'nova', 'drain', 'giant']) if (inp.pressed.has(id)) this.skills.cast(id);

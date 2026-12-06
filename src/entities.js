@@ -164,7 +164,8 @@ export class Player extends Actor {
   /** Seviye + ekipmandan statları hesaplar */
   recalc() {
     const c = this.cls, L = this.level - 1;
-    let atk = 0, hp = 0, def = 0, crit = 0.05, cdr = 0, summon = 0;
+    const x = this.extra || {};
+    let atk = 0, hp = x.hp || 0, def = x.def || 0, crit = 0.05 + (x.crit || 0), cdr = x.cdr || 0, summon = 0;
     for (const it of Object.values(this.equip)) {
       if (!it) continue;
       const g = GEAR[it.id], p = it.plus || 0;
@@ -174,10 +175,10 @@ export class Player extends Actor {
       def += (g.def || 0) + (g.slot === 'armor' ? p * UPGRADE.def : 0);
       crit += g.crit || 0; cdr += g.cdr || 0; summon += g.summon || 0;
     }
-    this.maxHp = Math.round(c.hp + L * 15 + hp + this.baseHp);
+    this.maxHp = Math.round((c.hp + L * 15 + hp + this.baseHp) * (1 + (x.hpPct || 0)));
     if (this.hp !== undefined) this.hp = Math.min(this.hp, this.maxHp);
-    this.atkBonus = atk; this.def = def; this.crit = crit; this.cdr = cdr; this.summonBonus = summon;
-    this.dmgMul = (1 + 0.12 * L) * this.spellMul;
+    this.atkBonus = atk + (x.atk || 0); this.def = def; this.crit = crit; this.cdr = Math.min(0.5, cdr); this.summonBonus = summon;
+    this.dmgMul = (1 + 0.12 * L) * this.spellMul * (1 + (x.spell || 0));
   }
   get dmgRange() {
     const [a, b] = this.cls.dmg;
