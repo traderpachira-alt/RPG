@@ -75,7 +75,8 @@ export const RARITY = [
   { name: 'Efsanevi', color: 0xff8f33 },
 ];
 /** 0: +0 · 1: +1..3 · 2: +4..6 · 3: +7..9 */
-export function rarity(plus = 0) { return plus >= 7 ? 3 : plus >= 4 ? 2 : plus >= 1 ? 1 : 0; }
+// nadirlik = görünüm kademesi: +0-3 Sıradan, +4-6 Büyülü, +7-8 Nadir, +9 Efsanevi
+export function rarity(plus = 0) { return plus >= 9 ? 3 : plus >= 7 ? 2 : plus >= 4 ? 1 : 0; }
 
 /** Ekipmanın toplam statları (karşılaştırma için) */
 export function gearStats(it, UPGRADE) {

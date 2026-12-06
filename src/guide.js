@@ -1,7 +1,7 @@
 // Yön gösterici: oyuncunun önünde zeminde akan oklar + hedefte ışık sütunu.
 // Hedef: haritada konulan işaret (pin) ya da aktif görevin hedefi.
 import * as THREE from 'three';
-import { MAPS, BUILDINGS, NPC } from './config.js';
+import { MAPS, BUILDINGS, NPCS } from './config.js';
 
 export const GUIDE_COLORS = { pin: 0x5fd8ff, quest: 0xffc94a };
 
@@ -31,9 +31,11 @@ export function questTarget(game) {
   };
   if (qs.status === 'end' || !q) return null;
   if (qs.status === 'avail' || qs.status === 'ready') {
-    if (mapId !== 'vadi') return via('vadi', NPC.name);
-    return { x: map.npc.x, z: map.npc.z, r: 3, label: NPC.name };
+    const where = qs.hereMap, n = NPCS[where].quest;
+    if (mapId !== where) return via(where, n.name);
+    return { x: n.x, z: n.z, r: 3, label: n.name };
   }
+  if (q.kind === 'upgrade') { const sm = NPCS[mapId].smith; return { x: sm.x, z: sm.z, r: 3, label: sm.name }; }
   if (q.kind === 'kill') {
     const zs = map.zones.filter((z) => z.type === q.type);
     if (zs.length) {

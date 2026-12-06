@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
 import { MONSTERS, PLAYER, CLASSES, GEAR, UPGRADE, SKILLS } from './config.js';
-import { dressHead, setRobe, makeStaff } from './necro.js';
+import { dressHead, dressBody, setRobe, makeStaff } from './necro.js';
 
 const tmp = new THREE.Vector3();
 // Silahların eldeki duruşu: elin ucuna göre ek konum (metre) ve dönüş (radyan).
@@ -77,8 +77,8 @@ function alignY(root, { center = false, grip = 0.15 } = {}) {
 }
 
 /** Silah modeli: asa (nekromant) ya da Kenney silah modeli (yaratıklar) */
-export function makeWeaponModel(g) {
-  if (g.staff) return makeStaff(g);
+export function makeWeaponModel(g, plus = 0) {
+  if (g.staff) return makeStaff(g, plus);
   const grp = new THREE.Group();
   const { root } = instantiate(g.model, g.size || 0.95, { tint: g.tint });
   grp.add(alignY(root));
@@ -152,6 +152,7 @@ export class Player extends Actor {
     this.hand = limbFrame(this.model, 'arm-right');
     const head = limbFrame(this.model, 'head');
     if (head) this.dress = dressHead(head);
+    this.bones = dressBody(limbFrame(this.model, 'torso'), [[limbFrame(this.model, 'arm-left'), 1], [limbFrame(this.model, 'arm-right'), -1]]);
     this.summonCd = 0;
     this.auraT = 0;
     this.#stateRun();
@@ -194,12 +195,12 @@ export class Player extends Actor {
     if (this.weaponObj) { this.weaponObj.removeFromParent(); this.weaponObj = null; }
     const w = this.equip.weapon && GEAR[this.equip.weapon.id];
     if (w && this.hand) {
-      const obj = makeWeaponModel(w);
+      const obj = makeWeaponModel(w, this.equip.weapon.plus || 0);
       attachScaled(this, this.hand, obj, WEAPON_POSE.staff);
       this.weaponObj = obj;
     }
     const a = this.equip.armor && GEAR[this.equip.armor.id];
-    setRobe(this, a?.robe || 'novice');
+    setRobe(this, a?.robe || 'novice', this.equip.armor?.plus || 0);
   }
 
   /** Asa ucunun dünya konumu (büyü buradan çıkar) */
@@ -365,10 +366,13 @@ export class Player extends Actor {
       const tip = w.userData.tip;
       tip.material.opacity = 0.65 + Math.sin(this.auraT * 6) * 0.15;
       if (w.userData.spin) w.userData.spin.rotation.y += dt * 2;
+      if (w.userData.orbit) w.userData.orbit.rotation.y += dt * 2.6;
     }
+    if (this.bones?.halo?.visible) this.bones.halo.rotation.z += dt * 0.8;
     if (this.auraT % 0.09 < dt) {
       const c = this.auraColor ?? 0x7dffb0;
-      game.world.emit(this.staffTip(tmp), { color: w?.userData.color ?? c, count: 1, speed: 0.3, up: 0.8, gravity: 0.4, life: 0.7, size: 0.14, spread: 0.12 });
+      const st = w?.userData.tier || 0;
+      game.world.emit(this.staffTip(tmp), { color: w?.userData.color ?? c, count: 1 + st, speed: 0.3 + st * 0.15, up: 0.8 + st * 0.3, gravity: 0.4, life: 0.7, size: 0.14 + st * 0.03, spread: 0.12 + st * 0.05 });
       if (Math.random() < 0.5) {
         const a = Math.random() * Math.PI * 2;
         game.world.emit(tmp.set(this.pos.x + Math.cos(a) * 0.5, 0.1, this.pos.z + Math.sin(a) * 0.5), { color: c, count: 1, speed: 0.1, up: 0.9, gravity: 0.3, life: 1.1, size: 0.16, spread: 0.1 });

@@ -3,18 +3,20 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/cinzel/900.css';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
-import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPC, BUILDINGS } from './config.js';
-import { makeStaff, setRobe, ROBES } from './necro.js';
+import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPCS, BUILDINGS, gearTier } from './config.js';
+import { makeStaff, setRobe, ROBES, bone, skullMesh, glowTex } from './necro.js';
 import { World, WORLD_MODELS, rng } from './world.js';
 
 /** Ekipmanın 3B görünümü: asalar kodla kurulur, cübbe = cübbeli nekromant figürü */
 /** Yalnızca cübbe (karaktersiz): blok tarzı etek, omuzluk, yen, kemer ve sırta düşmüş kapüşon */
-function makeRobeModel(key, size) {
+function makeRobeModel(key, size, tier = 0) {
   const r = ROBES[key], c = new THREE.Color();
   const mat = (col) => new THREE.MeshLambertMaterial({ color: col });
   const coat = mat(c.setHSL(r.cape[0], r.cape[1] * 0.9, r.cape[2] * 0.2).getHex());
   const cape = mat(c.setHSL(r.cape[0], r.cape[1], r.cape[2] * 0.36).getHex());
   const hood = mat(r.hood), trim = mat(r.trim);
+  // +4: süsler cübbenin göz rengiyle parlar
+  if (tier >= 1) trim.emissive.setHex(r.eye).multiplyScalar(0.3 + tier * 0.12);
   const g = new THREE.Group();
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
   // etek: kare kesitli, aşağı doğru genişleyen gövde
@@ -38,25 +40,60 @@ function makeRobeModel(key, size) {
   // sırta düşmüş kapüşon
   add(new THREE.BoxGeometry(0.34, 0.24, 0.12), hood, 0, 0.78, -0.2, -0.3);
   add(new THREE.BoxGeometry(0.13, 0.13, 0.06), hood, 0, 0.62, -0.27, -0.3, 0, Math.PI / 4);
+  // +7: omuzlarda kafatası ve kemik dikenleri
+  if (tier >= 2) {
+    const bm = new THREE.MeshLambertMaterial({ color: 0xe9e2cf, emissive: tier >= 3 ? r.eye : 0x000000, emissiveIntensity: 0.15 });
+    for (const sx of [-1, 1]) {
+      const sk = skullMesh(0.14); sk.position.set(sx * 0.2, 0.84, 0.02); sk.rotation.y = sx * 0.5; g.add(sk);
+      for (let i = 0; i < 2; i++) { const b = bone(0.16, 0.025, bm); b.position.set(sx * 0.2, 0.86, -0.06 + i * 0.07); b.rotation.z = -sx * (0.7 + i * 0.25); g.add(b); }
+    }
+    for (let i = 0; i < 3; i++) { const rib = bone(0.14, 0.022, bm); rib.position.set(0.005, 0.72 - i * 0.07, 0.235); rib.rotation.z = Math.PI / 2; g.add(rib); }
+  }
+  // +9: sırtta kemik halesi ve ışıltı
+  if (tier >= 3) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.018, 6, 30), new THREE.MeshBasicMaterial({ color: r.eye }));
+    ring.position.set(0, 0.92, -0.28); g.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: r.eye, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(0.9); glow.position.set(0, 0.6, -0.1); g.add(glow);
+  }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.scale.setScalar(size / 0.85);
   const root = new THREE.Group(); root.add(g);
   return root;
 }
 
-function gearModel(id, size) {
-  const g = GEAR[id];
+/** Takılara kademeye göre ışıltı halesi */
+function tierHalo(root, tier, color) {
+  if (!tier) return root;
+  const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()).length();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, opacity: 0.25 + tier * 0.15, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.scale.setScalar(sz * (0.9 + tier * 0.25)); glow.position.copy(c);
+  const g = new THREE.Group(); g.add(root, glow);
+  // +7/+9: etrafında dönen ince ışık halkaları (ikonlarda da görünür)
+  for (let i = 1; i < tier; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(sz * (0.42 + i * 0.08), sz * 0.018, 6, 40), new THREE.MeshBasicMaterial({ color }));
+    ring.position.copy(c); ring.rotation.set(0.35 * i - 0.5, 0.4 * (i - 1.5), 0);
+    g.add(ring);
+  }
+  return g;
+}
+
+/** id: eşya, ya da 'id#kademe' (ikon varyantları) */
+function gearModel(id, size, plus = 0) {
+  if (id.includes('#')) { const [base, t] = id.split('#'); id = base; plus = [0, 4, 7, 9][+t]; }
+  const g = GEAR[id], tier = gearTier(plus);
   if (g?.staff) {
-    const grp = new THREE.Group(), st = makeStaff(g);
+    const grp = new THREE.Group(), st = makeStaff(g, plus);
     st.scale.setScalar(size / 1.4); st.position.y = 0.6 * size / 1.4;
     grp.add(st);
     return grp;
   }
   if (g?.robe) {
-    return makeRobeModel(g.robe, size);
+    return makeRobeModel(g.robe, size, tier);
   }
   const def = itemDef(id);
-  return instantiate(def.model, size, { tint: def.tint }).root;
+  const root = instantiate(def.model, size, { tint: def.tint }).root;
+  return g ? tierHalo(root, tier, RARITY[rarity(plus)].color) : root;
 }
 import { Player, Monster, Pickup, dist2D } from './entities.js';
 import { Inventory, itemDef, isGear, rarity, RARITY } from './inventory.js';
@@ -64,6 +101,7 @@ import { Input } from './input.js';
 import { UI, icon, SKILL_ICON } from './ui.js';
 import { Base } from './base.js';
 import { Quests } from './quests.js';
+import { Smith } from './smith.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -116,7 +154,7 @@ class Game {
     Object.values(ITEMS).forEach((i) => paths.add(i.model));
     Object.values(GEAR).forEach((g) => g.model && paths.add(g.model));
     paths.add('k/tower-defense/detail-crystal.glb');
-    paths.add(NPC.model);
+    Object.values(NPCS).forEach((n) => { paths.add(n.quest.model); paths.add(n.smith.model); });
     Object.values(MONSTERS).forEach((m) => m.weapon && paths.add(m.weapon));
     Object.values(MAPS).forEach((mp) => mp.nature.forEach((n) => paths.add(n.model)));
     await loadAll([...paths], (p) => {
@@ -126,7 +164,10 @@ class Game {
     $('loadTxt').textContent = 'Hazırlanıyor…';
     await new Promise((r) => setTimeout(r, 30));
 
-    this.icons = makeIcons({ ...ITEMS, ...GEAR }, (id) => gearModel(id, 1));
+    // kademeli ikon varyantları: 'id#1' (+4), 'id#2' (+7), 'id#3' (+9)
+    const variants = {};
+    for (const id of Object.keys(GEAR)) for (const t of [1, 2, 3]) variants[`${id}#${t}`] = GEAR[id];
+    this.icons = makeIcons({ ...ITEMS, ...GEAR, ...variants }, (id) => { const m = gearModel(id, 1); m.traverse((o) => { if (o.isSprite) o.visible = false; }); return m; });
     this.portraits = makePortraits(MONSTERS);
     this.input = new Input();
     this.ui = new UI(this.camera, this.icons, this.portraits);
@@ -134,9 +175,10 @@ class Game {
     this.input.onHoldTip = (a, el) => this.ui.showTip(a, el);
     this.input.onHoldEnd = () => this.ui.hideTip();
     this.inventory = new Inventory();
-    this.inventory.onChange = () => { this.ui.renderInventory(this); if (this.ui.baseOpen) this.base.renderPanel(this, this.ui.baseFocus); };
+    this.inventory.onChange = () => { this.ui.renderInventory(this); this.smith?.render(); if (this.ui.baseOpen) this.base.renderPanel(this, this.ui.baseFocus); };
     this.base = new Base();
     this.quests = new Quests(this);
+    this.smith = new Smith(this);
     this.skills = new Skills(this);
 
     $('loadTxt').classList.add('hidden');
@@ -202,12 +244,14 @@ class Game {
     return url;
   }
 
-  npcPortrait() {
-    const { root, model, clips } = instantiate(NPC.model, 1.85, { measure: 'height' });
+  npcPortrait(def = NPCS.vadi.quest) {
+    this.npcPics ??= {};
+    if (this.npcPics[def.model]) return this.npcPics[def.model];
+    const { root, model, clips } = instantiate(def.model, 1.85, { measure: 'height', tint: def.tint ?? null });
     root.rotation.y = -0.35;
     const idle = clips.find((c) => /idle/i.test(c.name));
     if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.3); }
-    return this.framePortrait(root, 160, 160, 'face', -0.12);
+    return (this.npcPics[def.model] = this.framePortrait(root, 160, 160, 'face', -0.12));
   }
 
   refreshPortraits() {
@@ -316,12 +360,15 @@ class Game {
     for (const pr of this.projectiles) this.scene.remove(pr.obj);
     this.projectiles = [];
     this.skills.reset();
-    this.closeBase(); this.quests.close();
+    this.closeBase(); this.quests.close(); this.smith.close();
     if (this.world) this.world.dispose();
     this.mapId = id;
     this.world = new World(this.scene, map);
     this.quests.npc = null;
-    if (map.base) { this.base.build(this.world); this.quests.spawnNpc(this.world, map.npc); } else this.base.world = null;
+    if (map.base) this.base.build(this.world); else this.base.world = null;
+    // her adanın kampında görevci ve demirci
+    this.quests.spawnNpc(this.world, id);
+    this.smith.spawn(this.world, id);
     this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
     for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
     this.scatterLoot(map);
@@ -369,9 +416,10 @@ class Game {
     const pos = this.player.pos;
     if (this.player.dead) return null;
     if (this.quests.near(pos)) {
-      const st = this.quests.status;
-      return { kind: 'npc', label: st === 'ready' ? 'Teslim et' : 'Konuş' };
+      const mine = this.quests.hereMap === this.mapId;
+      return { kind: 'npc', label: mine && this.quests.status === 'ready' ? 'Teslim et' : 'Konuş' };
     }
+    if (this.smith.near(pos)) return { kind: 'smith', label: 'Demirci' };
     const b = this.world.map.base ? this.base.nearest(pos) : null;
     if (b) return { kind: 'build', key: b, label: BUILDINGS[b].name };
     for (const pt of this.world.portals) {
@@ -384,6 +432,7 @@ class Game {
     const it = this.interactTarget;
     if (!it) return;
     if (it.kind === 'npc') this.quests.open();
+    else if (it.kind === 'smith') this.smith.show();
     else if (it.kind === 'build') this.openBase(it.key);
     else if (it.kind === 'portal') this.travel(it.pt);
   }
@@ -443,7 +492,7 @@ class Game {
 
   dropItem(id, qty, pos, plus = 0) {
     const gear = isGear(id);
-    const root = gearModel(id, id === 'coin' ? 0.45 : GEAR[id]?.staff ? 1.1 : GEAR[id]?.robe ? 0.8 : gear ? 0.7 : 0.55);
+    const root = gearModel(id, id === 'coin' ? 0.45 : GEAR[id]?.staff ? 1.1 : GEAR[id]?.robe ? 0.8 : gear ? 0.7 : 0.55, plus);
     const g = new THREE.Group();
     g.add(root);
     g.position.copy(pos);
@@ -683,13 +732,20 @@ class Game {
     const inv = this.inventory, c = info.cost;
     if (inv.gold < c.coin || inv.count('bone') < c.bone || inv.count('ore') < c.ore) { this.ui.log('Malzeme yetersiz!', 'bad'); return; }
     inv.remove('coin', c.coin); inv.remove('bone', c.bone); inv.remove('ore', c.ore);
-    if (Math.random() < info.chance) {
+    const ok = Math.random() < info.chance;
+    if (ok) {
       it.plus = (it.plus || 0) + 1;
-      this.ui.log(`Güçlendirme başarılı! ${this.gearName(it)}`, 'good');
       this.ui.floatText(this.player.pos, `+${it.plus}!`, 'heal', 2.4);
+      const t = gearTier(it.plus);
+      if (t > gearTier(it.plus - 1)) this.ui.banner(this.gearName(it), `${RARITY[t].name} görünüm kazandı!`, 'soul');
+      else this.ui.log(`Güçlendirme başarılı! ${this.gearName(it)}`, 'good');
+      this.quests.onUpgrade();
+      this.world.emit(this.player.pos.clone().setY(1), { color: RARITY[rarity(it.plus)].color, count: 30, speed: 3, up: 3, gravity: -3, life: 0.9, size: 0.25, spread: 0.6 });
     } else this.ui.log('Güçlendirme başarısız, malzemeler gitti.', 'bad');
-    if (ref.where === 'eq') this.player.recalc();
-    inv.onChange();
+    navigator.vibrate?.(ok ? [20, 40, 60] : 80);
+    if (ref.where === 'eq') { this.onGearChanged(); } else inv.onChange();
+    this.save();
+    return ok;
   }
 
   sellPrice(it) { return Math.round(GEAR[it.id].price * (1 + (it.plus || 0) * 0.5)); }
@@ -830,6 +886,10 @@ class Game {
     }
   }
 
+  /** Ordu şu an saldırıda mı? (tek tuş: saldır ⇄ geri çağır) */
+  armyEngaged() { return this.followers().some((a) => a.forced || (a.target && !a.target.dead && !a.recallTimer)); }
+  allyToggle() { this.allyCommand(this.armyEngaged() ? 'recall' : 'attack'); }
+
   useItem(id) {
     const p = this.player;
     if (id === 'potion') {
@@ -893,17 +953,11 @@ class Game {
     if (inp.pressed.has('bag')) this.ui.toggleInventory();
     if (inp.pressed.has('map')) this.ui.toggleMap();
     if (inp.pressed.has('attack') || inp.held.has('attack')) p.tryAttack(this);
-    if (inp.pressed.has('roll')) {
-      const s = Math.sin(this.moveYaw), c = Math.cos(this.moveYaw);
-      const dir = new THREE.Vector3(-mv.y * s + mv.x * c, 0, -mv.y * c - mv.x * s);
-      p.tryRoll(this, dir);
-    }
     if (inp.pressed.has('summon')) this.trySummon();
     for (const id of ['shield', 'nova', 'drain', 'giant']) if (inp.pressed.has(id)) this.skills.cast(id);
     if (inp.pressed.has('interact')) this.interact();
     if (inp.pressed.has('potion')) this.useItem('potion');
-    if (inp.pressed.has('allyAttack')) this.allyCommand('attack');
-    if (inp.pressed.has('allyRecall')) this.allyCommand('recall');
+    if (inp.pressed.has('ally')) this.allyToggle();
     inp.endFrame();
 
     p.update(dt, mv, this.moveYaw, this);
@@ -914,6 +968,7 @@ class Game {
     this.skills.update(dt);
     this.updateProjectiles(dt);
     this.quests.update(dt, p);
+    this.smith.update(dt, p);
     // Yön gösterici: işaret öncelikli, yoksa görev hedefi
     this.questGoal = questTarget(this);
     if (this.pin && dist2D(p.pos, this.pin) < 4) { this.setPin(null); this.ui.log('İşarete ulaştın.', 'good'); }
@@ -924,6 +979,7 @@ class Game {
     this.interactTarget = this.findInteract();
     if (this.ui.baseOpen && this.interactTarget?.kind !== 'build') this.closeBase();
     if (this.ui.dialogOpen && this.interactTarget?.kind !== 'npc') this.quests.close();
+    if (this.smith.open && this.interactTarget?.kind !== 'smith') this.smith.close();
     this.saveTimer -= dt;
     if (this.saveTimer <= 0) { this.saveTimer = 20; this.save(); }
     // Ölüleri temizle

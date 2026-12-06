@@ -252,26 +252,56 @@ export const BUILD_COST = (n) => [null,
   { coin: 380, bone: 25, ore: 16, stone: 6, req: 7 },
 ][n];
 
+/* ======================= ADA KAMPLARI: NPC'LER ======================= */
+// Her adada bir kamp: görev veren NPC + demirci. Görevler o adanın NPC'sinden alınır ve ona teslim edilir.
+const KC = 'k/graveyard/';
+export const NPCS = {
+  vadi: {
+    quest: { name: 'Yaşlı Bekçi', model: KC + 'character-keeper.glb', x: 4.5, z: 6.5, rot: Math.PI * 0.85 },
+    smith: { name: 'Usta Doran', title: 'Demirci', model: 'k/mini-arena/character-soldier.glb', x: 5.5, z: -6, rot: -2.4, anvil: [6.9, -7.6, 0.6] },
+  },
+  mezar: {
+    quest: { name: 'Fısıldayan Elva', model: KC + 'character-ghost.glb', x: -3.6, z: 77.5, rot: 0.6 },
+    smith: { name: 'Kemikçi Mort', title: 'Demirci', model: KC + 'character-skeleton.glb', tint: 0xc9b59a, x: 3.8, z: 77.5, rot: -0.6, anvil: [5.8, 77.8, -1.3] },
+  },
+  kizil: {
+    quest: { name: 'Avcı Lera', model: 'k/mini-forest/character-archer.glb', x: -3.6, z: 77.5, rot: 0.6 },
+    smith: { name: 'Demirci Grul', title: 'Demirci', model: 'k/mini-dungeon/character-orc.glb', x: 3.8, z: 77.5, rot: -0.6, anvil: [5.8, 77.8, -1.3] },
+  },
+};
+export const NPC = NPCS.vadi.quest; // geriye dönük
+
 /* ======================= GÖREVLER ======================= */
-// Yaşlı Bekçi'nin görev zinciri. kind: kill (type), summon, build (b, n), map, level, collect (item)
-export const NPC = { name: 'Yaşlı Bekçi', model: 'k/graveyard/character-keeper.glb' };
+// giver: görevi veren ada NPC'si · turnIn: teslim edilen ada (yoksa giver)
+// kind: kill (type), summon, build (b, n), map, upgrade (n kez demircide güçlendir)
 export const QUESTS = [
-  { title: 'Uyanış', kind: 'summon', n: 2, text: 'Demek sonunda uyandın, genç nekromant. Gücün henüz zayıf. Önce ölüleri çağırmayı hatırla: topraktan iki iskelet dirilt.', reward: { coin: 20, xp: 15 } },
-  { title: 'Vızıltılı Bela', kind: 'kill', type: 'bee', n: 5, text: 'Kovanlar vadinin doğusunu sardı. Arıları temizle, iskeletlerin de sana yardım etsin.', reward: { coin: 30, potion: 2, xp: 30 } },
-  { title: 'İlk Taş', kind: 'build', b: 'altar', n: 1, text: "Bu üs bir zamanlar ustamındı. Ruh Sunağı'nı yeniden kur; ölüler sana daha sadık olur. Kemik, maden ve bir Ruh Taşı gerekir.", reward: { coin: 40, stone: 1, xp: 40 } },
-  { title: 'Gölet Muhafızları', kind: 'kill', type: 'crab', n: 4, text: 'Batıdaki gölette yengeçler azgınlaştı. Kabuklarını kır.', reward: { coin: 40, bone: 4, xp: 45 } },
-  { title: 'Vahşi Orman', kind: 'kill', type: 'hog', n: 6, text: 'Yaban domuzları kampa saldırıyor. Onları durdur ve bana kemiklerini getir.', reward: { coin: 60, ore: 3, xp: 70 } },
-  { title: 'Mezarın Kapısı', kind: 'map', map: 'mezar', text: "Kuzeydeki geçit Lanetli Mezarlık'a açılır. 3. seviyeye ulaştıysan geçitten geç; orada ustamın düşmanları bekliyor.", reward: { coin: 50, potion: 2, xp: 60 } },
-  { title: 'Kemik Yığını', kind: 'kill', type: 'skeleton', n: 8, text: 'Mezarlıktaki iskeletler başka bir efendiye hizmet ediyor. Onları parçala.', reward: { coin: 90, stone: 2, xp: 120 } },
-  { title: 'Bahçıvan', kind: 'build', b: 'garden', n: 1, text: "Mezar Bahçesi'ni kur. Toprak ne kadar kutsalsa iskeletlerin o kadar uzun yaşar.", reward: { coin: 60, bone: 6, xp: 90 } },
-  { title: 'Çürüyen Lejyon', kind: 'kill', type: 'zombie', n: 6, text: 'Zombiler mezarlığın iki yanını tuttu. Yavaşlar ama dayanıklılar.', reward: { coin: 120, ore: 4, xp: 160 } },
-  { title: 'Fısıltılar', kind: 'kill', type: 'ghost', n: 4, text: 'Mezarlığın kalbinde hayaletler dolaşıyor. Onların ruhlarını dağıt.', reward: { coin: 150, stone: 2, xp: 200 } },
-  { title: 'Karanlık Kule', kind: 'build', b: 'tower', n: 2, text: 'Kuleyi yükselt. Gücün arttıkça vadinin üstünde yükselmeli.', reward: { coin: 120, potion: 3, xp: 180 } },
-  { title: 'Kızıl Orman', kind: 'map', map: 'kizil', text: "Mezarlığın kuzeyindeki geçit Kızıl Orman'a çıkar (Sv.6). Orklar ve vampirler orada.", reward: { coin: 100, xp: 150 } },
-  { title: 'Ork Kampları', kind: 'kill', type: 'orc', n: 8, text: 'Orklar ormanı yağmalıyor. Kamplarını dağıt.', reward: { coin: 200, ore: 6, xp: 300 } },
-  { title: 'Avcının Avı', kind: 'kill', type: 'tiger', n: 5, text: 'Kaplanlar ormanın güneyini sardı. Dikkat et, hızlılar.', reward: { coin: 240, stone: 3, xp: 360 } },
-  { title: 'Kan Lordları', kind: 'kill', type: 'vampire', n: 3, text: 'Ustamı öldürenler kriptin vampirleri. İntikamımı al, nekromant.', reward: { coin: 400, stone: 4, xp: 500 } },
+  { giver: 'vadi', title: 'Uyanış', kind: 'summon', n: 2, text: 'Demek sonunda uyandın, genç nekromant. Gücün henüz zayıf. Önce ölüleri çağırmayı hatırla: topraktan iki iskelet dirilt.', reward: { coin: 20, xp: 15 } },
+  { giver: 'vadi', title: 'Vızıltılı Bela', kind: 'kill', type: 'bee', n: 5, text: 'Kovanlar vadinin doğusunu sardı. Arıları temizle, iskeletlerin de sana yardım etsin.', reward: { coin: 30, potion: 2, xp: 30 } },
+  { giver: 'vadi', title: 'İlk Taş', kind: 'build', b: 'altar', n: 1, text: "Bu üs bir zamanlar ustamındı. Ruh Sunağı'nı yeniden kur; ölüler sana daha sadık olur. Kemik, maden ve bir Ruh Taşı gerekir.", reward: { coin: 40, stone: 1, xp: 40 } },
+  { giver: 'vadi', title: 'Demirin Sesi', kind: 'upgrade', n: 1, text: "Kamptaki Usta Doran eşyalarını güçlendirir. Ona kemik, maden ve altın götür; asanı ya da cübbeni bir kez güçlendirt.", reward: { coin: 30, ore: 3, xp: 40 } },
+  { giver: 'vadi', title: 'Gölet Muhafızları', kind: 'kill', type: 'crab', n: 4, text: 'Batıdaki gölette yengeçler azgınlaştı. Kabuklarını kır.', reward: { coin: 40, bone: 4, xp: 45 } },
+  { giver: 'vadi', title: 'Vahşi Orman', kind: 'kill', type: 'hog', n: 6, text: 'Yaban domuzları kampa saldırıyor. Onları durdur ve bana kemiklerini getir.', reward: { coin: 60, ore: 3, xp: 70 } },
+  { giver: 'vadi', title: 'Bahçıvan', kind: 'build', b: 'garden', n: 1, text: "Mezar Bahçesi'ni kur. Toprak ne kadar kutsalsa iskeletlerin o kadar uzun yaşar.", reward: { coin: 60, bone: 6, xp: 90 } },
+  { giver: 'vadi', turnIn: 'mezar', title: 'Mezarın Kapısı', kind: 'map', map: 'mezar', text: "Kuzeydeki geçit Lanetli Mezarlık'a açılır (Sv.3). Oradaki kampta Fısıldayan Elva seni bekliyor; artık görevlerini o verecek.", reward: { coin: 50, potion: 2, xp: 60 } },
+  { giver: 'mezar', title: 'Kemik Yığını', kind: 'kill', type: 'skeleton', n: 8, text: 'Ben bu mezarlığın son tanığıyım. İskeletler başka bir efendiye hizmet ediyor; onları parçala, nekromant.', reward: { coin: 90, stone: 2, xp: 120 } },
+  { giver: 'mezar', title: 'Çürüyen Lejyon', kind: 'kill', type: 'zombie', n: 6, text: 'Zombiler mezarlığın iki yanını tuttu. Yavaşlar ama dayanıklılar.', reward: { coin: 120, ore: 4, xp: 160 } },
+  { giver: 'mezar', title: 'Fısıltılar', kind: 'kill', type: 'ghost', n: 4, text: 'Mezarlığın kalbindeki hayaletler bir zamanlar benim kardeşlerimdi. Ruhlarını dağıt ki huzur bulsunlar.', reward: { coin: 150, stone: 2, xp: 200 } },
+  { giver: 'mezar', turnIn: 'kizil', title: 'Kızıl Orman', kind: 'map', map: 'kizil', text: "Mezarlığın kuzeyindeki geçit Kızıl Orman'a çıkar (Sv.6). Avcı Lera oradaki kampta; ustanı öldürenlerin izini o sürüyor.", reward: { coin: 100, xp: 150 } },
+  { giver: 'kizil', title: 'Ork Kampları', kind: 'kill', type: 'orc', n: 8, text: 'Orklar ormanı yağmalıyor. Kamplarını dağıt, ben de ok atarım arkadan.', reward: { coin: 200, ore: 6, xp: 300 } },
+  { giver: 'kizil', title: 'Avcının Avı', kind: 'kill', type: 'tiger', n: 5, text: 'Kaplanlar ormanın güneyini sardı. Dikkat et, hızlılar.', reward: { coin: 240, stone: 3, xp: 360 } },
+  { giver: 'kizil', title: 'Kan Lordları', kind: 'kill', type: 'vampire', n: 3, text: 'Ustanı öldürenler kriptin vampirleri. Bitir onları, nekromant.', reward: { coin: 400, stone: 4, xp: 500 } },
 ];
+export const questTurnIn = (q) => q.turnIn || q.giver;
+
+/* ======================= DEMİRCİ ======================= */
+// Her demirci kendi adasının eşyalarını satar (en fazla oyuncunun seviyesi + 1).
+export const SHOP = {
+  vadi:  ['staff_soul', 'robe_shadow', 'ring_silver', 'necklace_soul', 'amulet_bone'],
+  mezar: ['staff_soul', 'staff_grave', 'robe_shadow', 'robe_blood', 'necklace_soul', 'amulet_bone'],
+  kizil: ['staff_grave', 'staff_lich', 'robe_blood', 'ring_silver', 'necklace_soul', 'amulet_bone'],
+  potion: 15, // can iksiri fiyatı
+  buyMul: 3,  // alış = eşya değeri × 3
+};
 
 /* ======================= KARAKTER ======================= */
 // Tek karakter: Nekromant. Uzaktan ruh büyüsü atar (alan hasarı), yerden iskelet asker diriltir.
@@ -312,7 +342,8 @@ export const GEAR = {
 };
 export const SLOT_NAMES = { weapon: 'Silah', armor: 'Cübbe', accessory: 'Takı' };
 
-// Güçlendirme (Metin2 tarzı +0 → +9). Başarısızlıkta malzeme gider, eşya korunur.
+// Güçlendirme +0 → +9, yalnızca demircilerde. Başarısızlıkta malzeme gider, eşya korunur.
+// +4, +7 ve +9'da eşyanın görünümü bir kademe daha görkemli olur (gearTier).
 export const UPGRADE = {
   max: 9,
   chance: [1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3], // +n → +n+1
@@ -320,3 +351,4 @@ export const UPGRADE = {
   // + başına bonus
   atk: 3, hp: 8, def: 0.5,
 };
+export const gearTier = (plus = 0) => (plus >= 9 ? 3 : plus >= 7 ? 2 : plus >= 4 ? 1 : 0);

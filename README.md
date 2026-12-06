@@ -12,20 +12,30 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
   | ✸ Ruh Patlaması | 4 | Çevredeki tüm düşmanlara hasar + geri itme |
   | ❦ Hayat Emme | 6 | Hedefin canını ışınla emer, hasarın %60'ı kadar iyileştirir |
   | ♜ Kemik Devi | 8 | 30 sn yaşayan dev iskelet savaşçı (sınırdan sayılmaz) |
-- Dost yakalama yok: ordun yalnızca diriltilen iskeletlerdir. **Saldır / Geri** komutlarıyla yönetilir.
+- Dost yakalama yok: ordun yalnızca diriltilen iskeletlerdir. Tek bir **⚑ Saldır ↔ ↩ Geri** tuşuyla yönetilir: ordu boştayken basınca saldırır, savaştayken basınca geri çağırılır.
 - **Haritalar** (geçitlerden geçilir, geçidin yanında 🌀 tuşu çıkar):
-  - **Başlangıç Vadisi** — üs, Yaşlı Bekçi; Arı, Yengeç, Yaban Domuzu
-  - **Lanetli Mezarlık** (Sv.3) — mor sisli gece; İskelet, Zombi, Hayalet
-  - **Kızıl Orman** (Sv.6) — sonbahar; Ork kampları, Kaplan, Vampir kripti
+  - **Başlangıç Vadisi** — üs, Yaşlı Bekçi + Usta Doran; Arı, Yengeç, Yaban Domuzu
+  - **Lanetli Mezarlık** (Sv.3) — mor sisli gece; kampta Fısıldayan Elva + Kemikçi Mort; İskelet, Zombi, Hayalet
+  - **Kızıl Orman** (Sv.6) — sonbahar; kampta Avcı Lera + Demirci Grul; Ork kampları, Kaplan, Vampir kripti
 - **Üs (base):** Vadinin ortasındaki çitli kamp. Binaya yaklaşınca ⚒ tuşuyla üs paneli açılır. Her bina 3 seviye, bedeli Altın + Kemik + Maden + **Ruh Taşı** (+ seviye şartı). Her seviyede bina görsel olarak büyür.
   - **Nekromant Kulesi:** Can +20, büyü hasarı +%5 (seviye başına)
   - **Ruh Sunağı:** İskelet hasar/can +%15; Sv.3'te iskelet sınırı +1
   - **Mezar Bahçesi:** İskelet ömrü +10 sn, Dirilt bekleme -1 sn
-  - **Kemik Demircisi:** Ekipman güçlendirme şansı +%5
-- **Yaşlı Bekçi (görev NPC'si):** Başının üstünde `!` (yeni görev) / `?` (teslim) işareti. 15 görevlik zincir: avlar, inşa, harita keşfi. Ödüller: TP, altın, iksir, malzeme.
+  - **Kemik Demircisi:** Ekipman güçlendirme şansı +%5 (bütün ada demircilerinde geçerli)
+- **Ada kampları:** Her adada bir **görevci** ve bir **demirci** vardır. Üs binaları yalnızca vadide.
+  - Görevler adaya bağlıdır: her görevi kendi adasının görevcisi verir ve teslim alır (ada geçiş görevleri varılan adada teslim edilir). Başka adanın görevcisi seni doğru kişiye yönlendirir. `!` yeni görev, `?` teslim.
+  - Zincir: Vadi 8 görev (aralarında *Demirin Sesi*: demircide bir eşya güçlendir) → Mezarlık 4 → Kızıl Orman 3.
+- **Demirci (⚒):** Güçlendirme envanterden yapılamaz, yalnızca ada demircilerinde.
+  - **Güçlendir:** kuşanılı ya da çantadaki eşya; mevcut → sonraki istatistik, bedel, şans. Başarısızlıkta malzemeler gider, eşya korunur.
+  - **Satın al:** adanın stoğundan oyuncu seviyesinin en fazla 1 üstüne kadar eşya (seviyesi yetmeyenler kilitli) + can iksiri.
+  - **Sat:** çantadaki eşyalar (kuşanılı olanlar satılmaz).
 - **Kayıt:** İlerleme tarayıcıda (localStorage) otomatik saklanır. Başlangıçta **Devam Et / Yeni Oyun**.
 - Metin2 tarzı **spawn bölgeleri**: bölgeye giren olunca bütün grup saldırır, uzaklaşınca geri dönüp iyileşirler.
-- **Ekipman + güçlendirme (+0…+9):** Asa / Cübbe / Takı. Ruh Mücevheri yetenek bekleme sürelerini %15 kısaltır, Kemik Muska iskelet sınırını artırır.
+- **Ekipman + güçlendirme (+0…+9):** Asa / Cübbe / Takı. **+4 / +7 / +9** eşiklerinde eşyanın görünümü değişir (Sıradan → Büyülü → Nadir → Efsanevi):
+  - Asa: +4 parlayan rün halkaları, +7 kemik kanatlar, +9 etrafında dönen ruh kristalleri; uçtaki ışık her kademede büyür.
+  - Cübbe: +4 ışıyan kenar şeritleri ve göz halesi, +7 omuzlarda kafatası ve kemik dikenler, +9 sırtta dönen kemik halesi, taç altın ışıltılı.
+  - Takılar: ışıltı halesi, +7/+9'da çevresinde ışık halkaları. İkonlar da kademeye göre değişir.
+- **Nekromant görünümü:** iskelet kafatasından yapılmış **kemik taç** (kemik dikenler, önde kafatası, mücevher), göğüste kaburga kafesi, kafatası kemer tokası. Ruh Mücevheri yetenek bekleme sürelerini %15 kısaltır, Kemik Muska iskelet sınırını artırır.
 
 ## Kontroller
 Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altında, büyük saldırı tuşunun çevresinde iki halkada.
@@ -34,12 +44,11 @@ Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altı
 | Hareket | Sol yarıda dokunduğun yerde joystick | WASD / ok tuşları |
 | Kamera (15 m) | Sağ yarıda sürükle | Fare ile sürükle |
 | Saldırı | ⚔ (basılı tut = sürekli) | Space / sol tık |
-| Atılma | ⤼ | Shift |
 | Ölü Dirilt | ☠ | R / F |
 | Yetenekler | ⛨ ✸ ❦ ♜ | 1 / 2 / 3 / 4 |
 | İksir | ✚ | Q |
-| İskelet: Saldır / Geri | ⚑ / ↩ | Z / X |
-| Konuş / üs / geçit | Beliren mor tuş | E |
+| İskelet: Saldır ↔ Geri (tek tuş) | ⚑ / ↩ | Z veya X |
+| Konuş / demirci / üs / geçit | Beliren mor tuş | E |
 | Envanter | 🎒 (sağ üst) | I / B / Tab |
 
 ## Arayüz (UI/UX)
@@ -76,7 +85,9 @@ npm run build    # dist/ klasörüne statik çıktı (herhangi bir statik sunucu
 - `src/main.js` — oyun döngüsü, savaş, ganimet, harita geçişi, kayıt, kamera
 - `src/skills.js` — seviyeyle açılan yetenekler
 - `src/base.js` — üs binaları, seviyeleri, panel
-- `src/quests.js` — Yaşlı Bekçi, diyalog ve görev zinciri
+- `src/quests.js` — ada görevcileri, diyalog ve adaya bağlı görev zinciri
+- `src/smith.js` — ada demircileri: güçlendirme, alım, satım
+- `src/necro.js` — nekromant kostümü (kemik taç, kaburga, omuz kafatasları), asa modeli ve kademe görselleri
 - `src/input.js` — sanal joystick, kamera sürükleme, tuşlar, klavye
 - `src/ui.js` — HUD, can barları, hasar yazıları, mini harita, envanter paneli
 - `src/world.js` — harita tanımından zemin, gök, ışık, doğa, bölge süsleri, geçitler, çarpışma

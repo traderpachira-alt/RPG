@@ -1,47 +1,83 @@
-// Yaşlı Bekçi ve görev zinciri
+// Ada kamplarındaki NPC'ler (görevci + demirci) ve görev zinciri.
+// Her görevi kendi adasının görevcisi verir; teslim de o adada (ya da turnIn adasında) yapılır.
 import * as THREE from 'three';
 import { instantiate, findClip } from './assets.js';
-import { QUESTS, NPC, MONSTERS, BUILDINGS, MAPS, ITEMS } from './config.js';
+import { QUESTS, NPCS, MONSTERS, BUILDINGS, MAPS, ITEMS, questTurnIn } from './config.js';
+import { makeLabel } from './base.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Kampta duran, oyuncuya dönen bir NPC */
+export function spawnNpcModel(world, def) {
+  const { root, model, clips } = instantiate(def.model, 1.85, { measure: 'height', tint: def.tint ?? null });
+  root.position.set(def.x, 0, def.z);
+  root.rotation.y = def.rot ?? 0;
+  model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  world.group.add(root);
+  const mixer = new THREE.AnimationMixer(model);
+  const idle = findClip(clips, 'idle');
+  if (idle) mixer.clipAction(idle).play();
+  world.colliders.push({ x: def.x, z: def.z, r: 0.5, root: null, canopy: 0 });
+  return { root, mixer, def, t: Math.random() * 5, home: def.rot ?? 0 };
+}
+
+export function updateNpc(n, dt, player) {
+  n.mixer.update(dt);
+  n.t += dt;
+  const d = Math.hypot(player.pos.x - n.root.position.x, player.pos.z - n.root.position.z);
+  const want = d < 8 ? Math.atan2(player.pos.x - n.root.position.x, player.pos.z - n.root.position.z) : n.home;
+  const df = ((want - n.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  n.root.rotation.y += df * Math.min(1, dt * 4);
+  return d;
+}
 
 export class Quests {
   constructor(game) {
     this.game = game;
     // i: görev sırası · status: avail (verilebilir) | active | ready (teslim edilebilir) | end (zincir bitti)
     this.i = 0; this.status = 'avail'; this.prog = 0;
-    this.npc = null;
+    this.npc = null; this.mapId = null;
   }
 
   get q() { return QUESTS[this.i]; }
-  serialize() { return { i: this.i, status: this.status, prog: this.prog }; }
-  load(s) { if (s) { this.i = s.i; this.status = s.status; this.prog = s.prog; } }
+  serialize() { return { i: this.i, t: this.q?.title, status: this.status, prog: this.prog }; }
+  load(s) {
+    if (!s) return;
+    const byTitle = s.t ? QUESTS.findIndex((q) => q.title === s.t) : -1;
+    this.i = byTitle >= 0 ? byTitle : Math.min(s.i | 0, QUESTS.length);
+    this.status = this.i >= QUESTS.length ? 'end' : s.status; this.prog = s.prog | 0;
+  }
+
+  /** Görevin şu anki muhatabı olan ada (null: zincir bitti) */
+  get hereMap() {
+    const q = this.q;
+    if (!q || this.status === 'end') return null;
+    return this.status === 'ready' ? questTurnIn(q) : q.giver;
+  }
+  npcName(mapId) { return NPCS[mapId].quest.name; }
 
   /* ---------- NPC ---------- */
-  spawnNpc(world, pos) {
-    const { root, model, clips } = instantiate(NPC.model, 1.85, { measure: 'height' });
-    root.position.set(pos.x, 0, pos.z);
-    root.rotation.y = Math.PI * 0.85;
-    model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    world.group.add(root);
-    const mixer = new THREE.AnimationMixer(model);
-    const idle = findClip(clips, 'idle');
-    if (idle) mixer.clipAction(idle).play();
+  spawnNpc(world, mapId) {
+    this.mapId = mapId;
+    const n = spawnNpcModel(world, NPCS[mapId].quest);
     // Başının üstünde ! / ? işareti
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, fog: false }));
     mark.scale.setScalar(1.1); mark.position.y = 2.7; mark.renderOrder = 6;
-    root.add(mark);
-    world.colliders.push({ x: pos.x, z: pos.z, r: 0.5, root: null, canopy: 0 });
-    this.npc = { root, mixer, mark, cv, tex, sym: null, t: 0 };
-    this.#drawMark();
+    n.root.add(mark);
+    const label = makeLabel(n.def.name, '#ffe39a', 0.8);
+    label.position.y = 2.15;
+    n.root.add(label);
+    this.npc = Object.assign(n, { mark, cv, tex, sym: null });
+    this.drawMark();
   }
 
-  #drawMark() {
+  drawMark() {
     if (!this.npc) return;
-    const sym = this.status === 'avail' ? '!' : this.status === 'ready' ? '?' : this.status === 'active' ? '…' : '';
+    const mine = this.hereMap === this.mapId;
+    const sym = !mine ? '' : this.status === 'avail' ? '!' : this.status === 'ready' ? '?' : this.status === 'active' && this.q.giver === this.mapId ? '…' : '';
     if (sym === this.npc.sym) return;
     this.npc.sym = sym;
     const ctx = this.npc.cv.getContext('2d');
@@ -57,15 +93,8 @@ export class Quests {
   update(dt, player) {
     const n = this.npc;
     if (!n) return;
-    n.mixer.update(dt);
-    n.t += dt;
+    updateNpc(n, dt, player);
     n.mark.position.y = 2.7 + Math.sin(n.t * 3) * 0.1;
-    const d = Math.hypot(player.pos.x - n.root.position.x, player.pos.z - n.root.position.z);
-    if (d < 8) {
-      const want = Math.atan2(player.pos.x - n.root.position.x, player.pos.z - n.root.position.z);
-      let df = ((want - n.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      n.root.rotation.y += df * Math.min(1, dt * 4);
-    }
   }
 
   near(pos) { return this.npc && Math.hypot(pos.x - this.npc.root.position.x, pos.z - this.npc.root.position.z) < 3.4; }
@@ -76,15 +105,17 @@ export class Quests {
     this.prog = Math.min(this.q.n || 1, this.prog + n);
     if (this.prog >= (this.q.n || 1)) {
       this.status = 'ready';
-      this.game.ui.banner('Görev Tamamlandı', `${this.q.title} — ödül için ${NPC.name}'ye dön`, '');
+      const to = questTurnIn(this.q);
+      this.game.ui.banner('Görev Tamamlandı', `${this.q.title} — ödül için ${this.npcName(to)}`, '');
       navigator.vibrate?.(40);
-      this.#drawMark();
+      this.drawMark();
       this.game.save();
     }
   }
   onKill(type) { if (this.q?.kind === 'kill' && this.q.type === type) this.#step(); }
   onSummon() { if (this.q?.kind === 'summon') this.#step(); }
-  onMap(id) { if (this.q?.kind === 'map' && this.q.map === id) this.#step(); }
+  onUpgrade() { if (this.q?.kind === 'upgrade') this.#step(); }
+  onMap(id) { if (this.q?.kind === 'map' && this.q.map === id) this.#step(); this.drawMark(); }
   /** Durum bazlı görevler (inşa) her an kontrol edilir */
   check() {
     const q = this.q;
@@ -95,8 +126,9 @@ export class Quests {
   goal(q = this.q) {
     if (q.kind === 'kill') return `${MONSTERS[q.type].name} öldür`;
     if (q.kind === 'summon') return 'Ölü Dirilt ile iskelet çağır';
-    if (q.kind === 'build') return `${BUILDINGS[q.b].name} Sv.${q.n} yap (üste binaya yaklaş)`;
-    if (q.kind === 'map') return `${MAPS[q.map].name} haritasına geç`;
+    if (q.kind === 'build') return `${BUILDINGS[q.b].name} Sv.${q.n} yap (vadideki üs)`;
+    if (q.kind === 'map') return `${MAPS[q.map].name} adasına geç`;
+    if (q.kind === 'upgrade') return 'Demircide bir eşya güçlendir';
     return '';
   }
   rewardText(r) {
@@ -107,23 +139,31 @@ export class Quests {
   }
   hudText() {
     if (this.status === 'end') return '<b>Tüm görevler tamam!</b> Üssünü geliştirmeye devam et';
-    const q = this.q;
-    if (this.status === 'avail') return `<b class="ok">!</b> Üsteki <b>${NPC.name}</b> seni bekliyor`;
-    if (this.status === 'ready') return `<b class="ok">✓ ${esc(q.title)}</b><br>Ödül için ${NPC.name}'ye dön`;
+    const q = this.q, where = this.hereMap, name = this.npcName(where);
+    const at = where === this.game.mapId ? 'kamptaki' : `${MAPS[where].name} adasındaki`;
+    if (this.status === 'avail') return `<b class="ok">!</b> ${at} <b>${name}</b> seni bekliyor`;
+    if (this.status === 'ready') return `<b class="ok">✓ ${esc(q.title)}</b><br>Ödül için ${at} ${name}`;
     const n = q.n || 1;
     return `<b>${esc(q.title)}</b><br>${this.goal()}${n > 1 || q.kind === 'kill' ? ` <b class="n">${this.prog}/${n}</b>` : ''}`;
   }
 
   /* ---------- Diyalog ---------- */
   open() {
-    const g = this.game;
+    const g = this.game, here = this.mapId;
     const box = $('dialog');
     box.classList.remove('hidden');
     g.ui.dialogOpen = true;
+    g.ui.setPortraits({ npc: g.npcPortrait(NPCS[here].quest) });
     const q = this.q;
     let body, btn = '';
-    if (this.status === 'end') body = 'Ustamın intikamı alındı. Artık bu vadinin efendisi sensin, nekromant. Üssünü büyütmeye devam et.';
-    else if (this.status === 'avail') {
+    const mine = this.hereMap === here;
+    if (this.status === 'end') body = 'Ustanın intikamı alındı. Artık bu adaların efendisi sensin, nekromant.';
+    else if (!mine) {
+      const w = this.hereMap;
+      body = this.status === 'active' && q.giver !== here
+        ? `<p>Şu an <b>${esc(q.title)}</b> görevin var: ${this.goal()}. Bitirince ${this.npcName(questTurnIn(q))} ile konuş.</p>`
+        : `<p>Sana verecek bir işim yok. ${MAPS[w].name} adasında <b>${this.npcName(w)}</b> seni bekliyor.</p>`;
+    } else if (this.status === 'avail') {
       body = `<div class="qTitle">${esc(q.title)}</div><p>${esc(q.text)}</p><div class="qGoal">Hedef: ${this.goal()}${q.n > 1 ? ` (${q.n})` : ''}</div><div class="qRew">Ödül: ${this.rewardText(q.reward)}</div>`;
       btn = '<button class="btn" id="qAccept">Kabul et</button>';
     } else if (this.status === 'active') {
@@ -132,14 +172,14 @@ export class Quests {
       body = `<div class="qTitle">${esc(q.title)} ✓</div><p>Aferin. Ölüler sana boyun eğmeye başladı. Al bakalım, hak ettin.</p><div class="qRew">Ödül: ${this.rewardText(q.reward)}</div>`;
       btn = '<button class="btn" id="qDone">Ödülü al</button>';
     }
-    $('dlgBody').innerHTML = `<div class="npcName">${NPC.name}</div>${body}<div class="row">${btn}<button class="btn sec" id="qClose">Kapat</button></div>`;
+    $('dlgBody').innerHTML = `<div class="npcName">${NPCS[here].quest.name}</div>${body}<div class="row">${btn}<button class="btn sec" id="qClose">Kapat</button></div>`;
     $('qClose').onclick = () => this.close();
     $('qAccept')?.addEventListener('click', () => {
       this.status = 'active'; this.prog = 0;
       g.ui.banner('Yeni Görev', q.title, 'soul');
       this.check();
       if (q.kind === 'map' && g.mapId === q.map) this.#step();
-      this.#drawMark(); g.save();
+      this.drawMark(); g.save();
       this.open();
     });
     $('qDone')?.addEventListener('click', () => { this.#reward(); this.open(); });
@@ -155,7 +195,7 @@ export class Quests {
     this.i++;
     this.status = this.i >= QUESTS.length ? 'end' : 'avail';
     this.prog = 0;
-    this.#drawMark();
+    this.drawMark();
     g.save();
   }
 }

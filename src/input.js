@@ -95,12 +95,12 @@ export class Input {
   }
 
   #setupButtons() {
-    const map = { btnAttack: 'attack', btnRoll: 'roll', btnPotion: 'potion', btnBag: 'bag', btnAllyAttack: 'allyAttack', btnAllyRecall: 'allyRecall', btnSummon: 'summon',
+    const map = { btnAttack: 'attack', btnPotion: 'potion', btnBag: 'bag', btnAlly: 'ally', btnSummon: 'summon',
       btnShield: 'shield', btnNova: 'nova', btnDrain: 'drain', btnGiant: 'giant', btnInteract: 'interact' };
     // Basılı tutunca bilgi kartı açılan tuşlar. deferred: kısa dokunuşta BIRAKINCA kullanılır
     // (uzun basışta yalnızca kart gösterilir, yetenek harcanmaz). Diğerleri basınca hemen çalışır.
-    const deferred = new Set(['summon', 'shield', 'nova', 'drain', 'giant', 'allyAttack', 'allyRecall']);
-    const tipped = new Set([...deferred, 'roll', 'potion']);
+    const deferred = new Set(['summon', 'shield', 'nova', 'drain', 'giant', 'ally']);
+    const tipped = new Set([...deferred, 'potion']);
     const HOLD = 380;
     for (const [id, action] of Object.entries(map)) {
       const el = document.getElementById(id);
@@ -128,7 +128,7 @@ export class Input {
   }
 
   #setupKeyboard() {
-    const bind = { Space: 'attack', ShiftLeft: 'roll', ShiftRight: 'roll', KeyE: 'interact', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', KeyZ: 'allyAttack', KeyX: 'allyRecall', KeyR: 'summon', KeyF: 'summon',
+    const bind = { Space: 'attack', KeyE: 'interact', KeyQ: 'potion', KeyI: 'bag', KeyB: 'bag', Tab: 'bag', KeyZ: 'ally', KeyX: 'ally', KeyR: 'summon', KeyF: 'summon',
       KeyM: 'map', Digit1: 'shield', Digit2: 'nova', Digit3: 'drain', Digit4: 'giant' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.target.tagName === 'INPUT') return;

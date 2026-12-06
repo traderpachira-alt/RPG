@@ -35,7 +35,7 @@ registerRecolor('castle_dark', (x, y, hsl) => {
 const K = 2.15;
 const PROPS = {
   tent: [NK + 'tent_detailedClosed.glb', 4.2, 1.5], tentS: [NK + 'tent_smallOpen.glb', 4, 1.1], campfire: [S + 'campfire-pit.glb', K * 1.4, 0.4],
-  barrel: [S + 'barrel.glb', K * 1.2, 0.35], box: [S + 'box.glb', K * 1.4, 0.35], boxL: [S + 'box-large.glb', K * 1.4, 0.45],
+  barrel: [S + 'barrel.glb', K * 1.2, 0.35], anvil: [S + 'workbench-anvil.glb', K * 1.3, 0.5], box: [S + 'box.glb', K * 1.4, 0.35], boxL: [S + 'box-large.glb', K * 1.4, 0.45],
   sign: [S + 'signpost.glb', K * 1.6, 0.2], anvil: [S + 'workbench-anvil.glb', K * 1.2, 0.4], fenceF: [S + 'fence-fortified.glb', K * 1.6, 0],
   stall: [F + 'stall-red.glb', K, 1.1], cart: [F + 'cart.glb', K, 0.9],
   lantern: [F + 'lantern.glb', K * 0.95, 0.2], banner: [F + 'banner-red.glb', K * 1.2, 0.2], fenceW: [F + 'fence.glb', K, 0],

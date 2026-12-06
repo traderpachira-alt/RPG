@@ -50,6 +50,12 @@ export class UI {
     setTimeout(() => el.remove(), 3000);
   }
 
+  /** Eşyanın ikonu: kademeye göre (+4/+7/+9) görkemli varyant */
+  iconOf(it) {
+    const t = it && isGear(it.id) ? rarity(it.plus) : 0;
+    return (t && this.icons[`${it.id}#${t}`]) || this.icons[it.id];
+  }
+
   /** Sol taraftaki ganimet akışı */
   loot(id, qty, plus = 0) {
     const def = itemDef(id);
@@ -63,7 +69,7 @@ export class UI {
     }
     const el = document.createElement('div');
     el.className = gear ? 'r' + rarity(plus) : id === 'coin' ? 'gold' : '';
-    el.innerHTML = `<img src="${this.icons[id]}" alt="">` + (gear ? esc(def.name) + (plus ? ` +${plus}` : '') : `${esc(def.name)} <b>×${qty}</b>`);
+    el.innerHTML = `<img src="${this.iconOf({ id, plus })}" alt="">` + (gear ? esc(def.name) + (plus ? ` +${plus}` : '') : `${esc(def.name)} <b>×${qty}</b>`);
     el.dataset.id = gear ? '' : id; el._qty = qty;
     feed.prepend(el);
     while (feed.children.length > 4) feed.lastChild.remove();
@@ -191,8 +197,14 @@ export class UI {
     if (sh) $('buffs').querySelector('.buff i').style.width = (Math.max(0, sh.t) / SKILLS.shield.dur * 100) + '%';
 
     const hasF = game.followers().length > 0;
-    $('btnAllyAttack').classList.toggle('disabled', !hasF);
-    $('btnAllyRecall').classList.toggle('disabled', !hasF);
+    const ab = $('btnAlly'), eng = hasF && game.armyEngaged();
+    ab.classList.toggle('disabled', !hasF);
+    if (ab.dataset.m !== String(eng)) {
+      ab.dataset.m = eng;
+      ab.querySelector('use').setAttribute('href', eng ? '#i-return' : '#i-flag');
+      $('allyMode').textContent = eng ? 'Geri' : 'Saldır';
+      ab.classList.toggle('engaged', eng);
+    }
     $('summonCount').textContent = `${game.minions.length}/${game.summonLimit()}`;
     $('goldTxt').textContent = inv.gold;
     $('potionCount').textContent = inv.count('potion');
@@ -236,7 +248,6 @@ export class UI {
       if (this.cdPrev[id] > 0 && rem <= 0) { el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); }
       this.cdPrev[id] = rem;
     };
-    cd('btnRoll', p.rollCd, PLAYER.rollCd);
     cd('btnPotion', p.potionCd, PLAYER.potionCd);
     cd('btnSummon', p.summonCd, game.summonCd());
     for (const id of ['shield', 'nova', 'drain', 'giant']) {
@@ -331,6 +342,12 @@ export class UI {
       ctx.font = 'bold 16px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(npc.sym, x, y);
       ctx.fillStyle = '#ffd23a'; ctx.fillText(npc.sym, x, y);
+    }
+    const sm = game.smith?.npc;
+    if (sm) {
+      const [x, y] = at(sm.root.position.x, sm.root.position.z);
+      ctx.font = 'bold 13px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('⚒', x, y); ctx.fillStyle = '#ffb36a'; ctx.fillText('⚒', x, y);
     }
     const qt = game.questGoal;
     if (qt) {
@@ -431,7 +448,7 @@ export class UI {
     const label = (txt, x, z, col) => { const [px, py] = P(x, z); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(txt, px, py); ctx.fillStyle = col; ctx.fillText(txt, px, py); };
     for (const z of game.world.map.zones) label(`${MONSTERS[z.type].name} · Sv.${MONSTERS[z.type].level}`, z.x, z.z + z.r + 5, '#ffcfb8');
     for (const pt of game.world.map.portals) { const d = Math.hypot(pt.x, pt.z) || 1; label(MAPS[pt.to].name, pt.x + pt.x / d * 11, pt.z + pt.z / d * 11, '#e8d6ff'); }
-    label(game.world.map.base ? 'Üs' : 'Karakol', game.world.map.hub.x, game.world.map.hub.z - 4, '#f0d49a');
+    label(game.world.map.base ? 'Üs' : 'Kamp', game.world.map.hub.x, game.world.map.hub.z - 4, '#f0d49a');
     this.#drawMarks(ctx, game, P, 0, Math.PI - game.player.root.rotation.y);
   }
 
@@ -456,22 +473,15 @@ export class UI {
       else if (action === 'nova') stats = [['Hasar', dmg(sk.mul)], ['Yarıçap', `${sk.radius} m`], ['Etki', 'Düşmanları geri iter'], ['Bekleme', sec(sk.cd * cdMul)]];
       else if (action === 'drain') stats = [['Toplam hasar', dmg(sk.mul * sk.ticks)], ['İyileşme', `Hasarın %${Math.round(sk.heal * 100)}`], ['Süre', sec(sk.time)], ['Menzil', `${sk.range} m`], ['Bekleme', sec(sk.cd * cdMul)]];
       else if (action === 'giant') stats = [['Ömür', sec(sk.life)], ['Sınır', 'İskelet sınırından sayılmaz'], ['Bekleme', sec(sk.cd * cdMul)]];
-    } else if (action === 'roll') {
-      ic = 'i-dash'; name = 'Kaçış'; type = 'Hareket'; key = 'Shift';
-      desc = 'Joystick yönüne hızla atılırsın. Atılma sırasında hasar almazsın.';
-      stats = [['Mesafe', `${Math.round(PLAYER.rollSpeed * PLAYER.rollTime)} m`], ['Bekleme', sec(PLAYER.rollCd)]];
     } else if (action === 'potion') {
       ic = 'i-flask'; name = 'Can İksiri'; type = 'Tüketilir'; key = 'Q';
       desc = 'Anında can yeniler. Düşmanlardan düşer, görev ödülü olarak da verilir.';
       stats = [['İyileşme', `${PLAYER.potionHeal} can`], ['Elinde', g.inventory.count('potion')], ['Bekleme', sec(PLAYER.potionCd)]];
-    } else if (action === 'allyAttack') {
-      ic = 'i-flag'; name = 'Saldır Emri'; type = 'Komut'; key = 'Z';
-      desc = 'Tüm iskeletlerin hedefindeki (ya da en yakın) düşmana birlikte saldırır.';
-      stats = [['Ordun', `${g.followers().length} asker`]];
-    } else if (action === 'allyRecall') {
-      ic = 'i-return'; name = 'Geri Çağır'; type = 'Komut'; key = 'X';
-      desc = 'İskeletlerin savaşmayı bırakıp hemen yanına döner.';
-      stats = [['Ordun', `${g.followers().length} asker`]];
+    } else if (action === 'ally') {
+      const eng = g.armyEngaged();
+      ic = eng ? 'i-return' : 'i-flag'; name = eng ? 'Geri Çağır' : 'Saldır Emri'; type = 'Komut · tek tuş, iki iş'; key = 'Z';
+      desc = 'Dokununca iskeletlerin hedefindeki (ya da en yakın) düşmana saldırır. Onlar savaşırken tekrar dokunursan savaşı bırakıp yanına döner.';
+      stats = [['Ordun', `${g.followers().length} asker`], ['Şu an', eng ? 'Saldırıyor' : 'Seni izliyor']];
     } else return;
     const tip = $('skillTip');
     tip.innerHTML = `<div class="tHead"><div class="tIc">${icon(ic)}</div><div><h4>${esc(name)}</h4><div class="tType">${type}</div></div></div>` +
@@ -511,7 +521,7 @@ export class UI {
       const gear = isGear(it.id);
       const locked = gear && game.canEquip(it.id);
       const r = gear ? 'r' + rarity(it.plus) : '';
-      return `<div class="slot ${gear ? 'gear' : ''} ${r} ${locked ? 'locked' : ''} ${extra}"><img src="${this.icons[it.id]}">` +
+      return `<div class="slot ${gear ? 'gear' : ''} ${r} ${locked ? 'locked' : ''} ${extra}"><img src="${this.iconOf(it)}">` +
         (it.plus ? `<span class="plus">+${it.plus}</span>` : '') +
         (inGrid && this.better(game, it) ? '<span class="better">▲</span>' : '') +
         `<span class="qty">${it.qty > 1 ? it.qty : ''}</span></div>`;
@@ -576,23 +586,15 @@ export class UI {
       }
       const err = game.canEquip(it.id);
       if (err && sel.where === 'inv') html += `<div class="bad">${esc(err)}</div>`;
-      const up = game.upgradeInfo(it);
-      html += '<div class="sep"></div>';
-      if (up) {
-        const c = up.cost, ok = (have, need) => have >= need ? '' : 'no';
-        html += `<div class="cost">Güçlendir +${plus} → +${plus + 1} · Şans %${Math.round(up.chance * 100)}<br>` +
-          `<span class="${ok(inv.gold, c.coin)}">${c.coin} Altın</span> · <span class="${ok(inv.count('bone'), c.bone)}">${c.bone} Kemik</span> · <span class="${ok(inv.count('ore'), c.ore)}">${c.ore} Maden</span></div>`;
-      } else html += '<div class="cost">En üst seviye (+9)</div>';
+      const ms = [4, 7, 9].find((m) => m > plus);
+      html += `<div class="sep"></div><div class="cost">${ms ? `Demircide güçlendir: +${ms}'te ${RARITY[rarity(ms)].name.toLowerCase()} görünüm` : 'En üst seviye (+9)'}<br>Güçlendirme ve satış ada demircilerinde.</div>`;
       html += '<div class="row">';
-      if (sel.where === 'inv') html += `${err ? '' : '<button class="btn" id="invEquip">Kuşan</button>'}<button class="btn sec" id="invSell">Sat · ${game.sellPrice(it)}</button>`;
+      if (sel.where === 'inv') html += `${err ? '' : '<button class="btn" id="invEquip">Kuşan</button>'}`;
       else if (def.slot !== 'weapon') html += '<button class="btn sec" id="invUnequip">Çıkar</button>';
-      if (up) html += '<button class="btn" id="invUp">Güçlendir</button>';
       html += '</div>';
       info.innerHTML = html;
       $('invEquip')?.addEventListener('click', () => { game.equipFromSlot(sel.i); this.sel = { where: 'eq', slot: def.slot }; this.renderInventory(game); });
       $('invUnequip')?.addEventListener('click', () => { game.unequip(sel.slot); this.sel = null; this.renderInventory(game); });
-      $('invSell')?.addEventListener('click', () => { game.sell(sel.i); this.sel = null; this.renderInventory(game); });
-      $('invUp')?.addEventListener('click', () => { game.upgrade(sel); this.renderInventory(game); });
     }
     $('invInfoX').addEventListener('click', () => { this.sel = null; this.renderInventory(game); });
   }

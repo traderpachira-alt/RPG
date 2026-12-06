@@ -90,14 +90,12 @@
       </div>
       <button id="btnPotion" class="act potion" title="İksir (Q)"><svg class="ic "><use href="#i-flask"/></svg><b id="potionCount">0</b><i class="cd"></i><em class="cdt"></em></button>
       <button id="btnAttack" class="act big" title="Ruh Büyüsü (Space)"><svg class="ic "><use href="#i-bolt"/></svg></button>
-      <button id="btnRoll" class="act in0" title="Atıl (Shift)"><svg class="ic "><use href="#i-dash"/></svg><i class="cd"></i><em class="cdt"></em></button>
-      <button id="btnSummon" class="act in1 skill summon" title="Ölü Dirilt (R)"><svg class="ic "><use href="#i-skull"/></svg><b id="summonCount">0/2</b><i class="cd"></i><em class="cdt"></em></button>
-      <button id="btnShield" class="act in2 skill shield" title="Kemik Kalkanı (1)"><svg class="ic "><use href="#i-shield"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.2</span></span></button>
-      <button id="btnNova" class="act in3 skill nova" title="Ruh Patlaması (2)"><svg class="ic "><use href="#i-nova"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.4</span></span></button>
-      <button id="btnDrain" class="act out1 skill drain" title="Hayat Emme (3)"><svg class="ic "><use href="#i-drain"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.6</span></span></button>
-      <button id="btnGiant" class="act out2 skill giant" title="Kemik Devi (4)"><svg class="ic "><use href="#i-giant"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.8</span></span></button>
-      <button id="btnAllyAttack" class="act out3 cmd" title="İskeletler saldır (Z)"><svg class="ic "><use href="#i-flag"/></svg></button>
-      <button id="btnAllyRecall" class="act out4 cmd" title="İskeletler geri (X)"><svg class="ic "><use href="#i-return"/></svg></button>
+      <button id="btnSummon" class="act in0 skill summon" title="Ölü Dirilt (R)"><svg class="ic "><use href="#i-skull"/></svg><b id="summonCount">0/2</b><i class="cd"></i><em class="cdt"></em></button>
+      <button id="btnShield" class="act in1 skill shield" title="Kemik Kalkanı (1)"><svg class="ic "><use href="#i-shield"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.2</span></span></button>
+      <button id="btnNova" class="act in2 skill nova" title="Ruh Patlaması (2)"><svg class="ic "><use href="#i-nova"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.4</span></span></button>
+      <button id="btnDrain" class="act in3 skill drain" title="Hayat Emme (3)"><svg class="ic "><use href="#i-drain"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.6</span></span></button>
+      <button id="btnGiant" class="act out1 skill giant" title="Kemik Devi (4)"><svg class="ic "><use href="#i-giant"/></svg><i class="cd"></i><em class="cdt"></em><span class="lock"><svg class="ic "><use href="#i-lock"/></svg><span>Sv.8</span></span></button>
+      <button id="btnAlly" class="act out2 cmd" title="İskeletler: saldır / geri çağır (Z)"><svg class="ic"><use href="#i-flag"/></svg><b id="allyMode">Saldır</b></button>
       <button id="btnInteract" class="hidden"><svg class="ic"><use href="#i-chat"/></svg><span>Konuş</span></button>
     </div>
   </div>
@@ -156,6 +154,11 @@
     </div>
   </div>
   <div id="skillTip" class="hidden"></div>
+  <div id="smithPanel" class="panel hidden">
+    <div class="panel-head"><span id="smithName">Demirci</span><button id="smithClose" class="closeBtn"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div class="smTop"><div id="smithTabs"><button data-t="up">Güçlendir</button><button data-t="buy">Satın Al</button><button data-t="sell">Sat</button></div><div id="smithRes"></div></div>
+    <div id="smithBody"></div>
+  </div>
   <div id="fade"></div>
 
   <div id="loading">
