@@ -27,7 +27,7 @@ export function questTarget(game) {
     const i = portalToward(mapId, toMap);
     if (i < 0) return null;
     const pt = map.portals[i];
-    return { x: pt.x, z: pt.z, r: 3, label: `${label} · ${MAPS[pt.to].name} geçidi` };
+    return { x: pt.x, z: pt.z, r: 3, portal: i, label: `${label} · ${MAPS[pt.to].name} geçidi` };
   };
   if (qs.status === 'end' || !q) return null;
   if (qs.status === 'avail' || qs.status === 'ready') {
@@ -41,7 +41,7 @@ export function questTarget(game) {
     if (zs.length) {
       const p = game.player.pos;
       const z = zs.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
-      return { x: z.x, z: z.z, r: z.r, label: q.title };
+      return { x: z.x, z: z.z, r: z.r, zone: true, label: q.title };
     }
     const home = Object.values(MAPS).find((m) => m.zones.some((z) => z.type === q.type));
     return home ? via(home.id, q.title) : null;

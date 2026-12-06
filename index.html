@@ -54,7 +54,7 @@
         <div class="qHead"><svg class="ic "><use href="#i-scroll"/></svg><span>Görev</span></div>
         <div id="quest"></div>
       </div>
-      <div id="guideTag" class="hidden"><svg class="ic gArrow"><use href="#i-arrow"/></svg><span id="guideTxt"></span><button id="pinClear" class="hidden" title="İşareti kaldır"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <div id="guideTag" class="hidden"><svg class="ic gArrow"><use href="#i-arrow"/></svg><span id="guideTxt"></span><button id="btnAuto" title="Otomatik yürü (G)"><svg class="ic"><use href="#i-arrow"/></svg><b>Oto</b></button><button id="pinClear" class="hidden" title="İşareti kaldır"><svg class="ic"><use href="#i-close"/></svg></button></div>
       <div id="lootFeed"></div>
     </div>
 
@@ -159,6 +159,10 @@
     <div class="smTop"><div id="smithTabs"><button data-t="up">Güçlendir</button><button data-t="buy">Satın Al</button><button data-t="sell">Sat</button></div><div id="smithRes"></div></div>
     <div id="smithBody"></div>
   </div>
+  <div id="campPanel" class="panel hidden">
+    <div class="panel-head"><span id="campTitle"></span><button id="campClose" class="closeBtn"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div id="campBody"></div>
+  </div>
   <div id="fade"></div>
 
   <div id="loading">
@@ -172,7 +176,7 @@
     </div>
     <div class="help">
       <b>Mobil:</b> Sol başparmak hareket · Sağ başparmak tüm komutlar · Kamera karakteri arkadan izler<br />
-      <b>PC:</b> WASD · Space ya da tık saldırı · R dirilt · 1-4 yetenekler · Q iksir · E etkileşim · Z/X iskeletler · I envanter
+      <b>PC:</b> WASD · Space ya da tık saldırı · R dirilt · 1-4 yetenekler · Q iksir · E etkileşim · G otomatik yürü · Z/X iskeletler · I envanter
     </div>
   </div>
   <div id="rotate"><svg class="ic "><use href="#i-return"/></svg><span>Telefonu yatay çevir</span></div>

@@ -102,6 +102,7 @@ import { UI, icon, SKILL_ICON } from './ui.js';
 import { Base } from './base.js';
 import { Quests } from './quests.js';
 import { Smith } from './smith.js';
+import { Camp } from './camp.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -179,6 +180,7 @@ class Game {
     this.base = new Base();
     this.quests = new Quests(this);
     this.smith = new Smith(this);
+    this.camp = new Camp(this);
     this.skills = new Skills(this);
 
     $('loadTxt').classList.add('hidden');
@@ -297,7 +299,7 @@ class Game {
     const data = {
       v: 1, map: this.mapId, lvl: p.level, xp: p.xp, equip: p.equip,
       inv: { slots: this.inventory.slots, gold: this.inventory.gold },
-      base: this.base.levels, quest: this.quests.serialize(), kills: this.kills, t: Date.now(),
+      base: this.base.levels, quest: this.quests.serialize(), daily: this.camp.serialize(), kills: this.kills, t: Date.now(),
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* depolama kapalı olabilir */ }
   }
@@ -314,6 +316,7 @@ class Game {
     this.inventory.gold = d.inv?.gold || 0;
     for (const k of Object.keys(this.base.levels)) this.base.levels[k] = Math.min(3, d.base?.[k] | 0);
     this.quests.load(d.quest);
+    this.camp.load(d.daily);
     this.kills = d.kills || 0;
     p.recalc();
     p.refreshVisuals();
@@ -362,7 +365,7 @@ class Game {
     for (const pr of this.projectiles) this.scene.remove(pr.obj);
     this.projectiles = [];
     this.skills.reset();
-    this.closeBase(); this.quests.close(); this.smith.close();
+    this.closeBase(); this.quests.close(); this.smith.close(); this.camp.close();
     if (this.world) this.world.dispose();
     this.mapId = id;
     this.world = new World(this.scene, map);
@@ -371,6 +374,7 @@ class Game {
     // her adanın kampında görevci ve demirci
     this.quests.spawnNpc(this.world, id);
     this.smith.spawn(this.world, id);
+    this.camp.spawn(this.world, id);
     this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
     for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
     this.scatterLoot(map);
@@ -400,6 +404,17 @@ class Game {
     this.save();
   }
 
+  /** Işınlanma taşı: başka adanın kampına geç */
+  teleport(id) {
+    if (this.traveling || this.player.dead) return;
+    this.traveling = true;
+    $('fade').classList.add('on');
+    setTimeout(() => {
+      this.enterMap(id, null);
+      setTimeout(() => { $('fade').classList.remove('on'); this.traveling = false; }, 120);
+    }, 380);
+  }
+
   travel(portal) {
     const p = this.player;
     if (p.level < portal.req) { this.ui.log(`${MAPS[portal.to].name} için Sv.${portal.req} gerekli`, 'bad'); return; }
@@ -421,6 +436,8 @@ class Game {
       return { kind: 'npc', label: mine && this.quests.status === 'ready' ? 'Teslim et' : 'Konuş' };
     }
     if (this.smith.near(pos)) return { kind: 'smith', label: 'Demirci' };
+    if (this.camp.nearWay(pos)) return { kind: 'way', label: 'Işınlan' };
+    if (this.camp.nearBoard(pos)) return { kind: 'board', label: this.camp.readyCount ? 'Günlük · Ödül!' : 'Günlük' };
     const b = this.world.map.base ? this.base.nearest(pos) : null;
     if (b) return { kind: 'build', key: b, label: BUILDINGS[b].name };
     for (const pt of this.world.portals) {
@@ -434,6 +451,8 @@ class Game {
     if (!it) return;
     if (it.kind === 'npc') this.quests.open();
     else if (it.kind === 'smith') this.smith.show();
+    else if (it.kind === 'way') this.camp.show('travel');
+    else if (it.kind === 'board') this.camp.show('daily');
     else if (it.kind === 'build') this.openBase(it.key);
     else if (it.kind === 'portal') this.travel(it.pt);
   }
@@ -647,6 +666,7 @@ class Game {
     }
     this.kills++;
     this.quests.onKill(m.type);
+    this.camp.on('kill', m.type);
     this.player.gainXp(m.def.xp, this);
     if (this.player.target === m) this.player.target = null;
     // Ganimet
@@ -757,6 +777,7 @@ class Game {
       if (t > gearTier(it.plus - 1)) this.ui.banner(this.gearName(it), `${RARITY[t].name} görünüm kazandı!`, 'soul');
       else this.ui.log(`Güçlendirme başarılı! ${this.gearName(it)}`, 'good');
       this.quests.onUpgrade();
+      this.camp.on('upgrade');
       this.world.emit(this.player.pos.clone().setY(1), { color: RARITY[rarity(it.plus)].color, count: 30, speed: 3, up: 3, gravity: -3, life: 0.9, size: 0.25, spread: 0.6 });
     } else this.ui.log('Güçlendirme başarısız, malzemeler gitti.', 'bad');
     navigator.vibrate?.(ok ? [20, 40, 60] : 80);
@@ -830,6 +851,7 @@ class Game {
     this.minions.push(m);
     this.summonFx(pos);
     this.quests.onSummon();
+    this.camp.on('summon');
   }
 
   /** Kemik Devi: büyük, güçlü, kısa ömürlü (sınırdan sayılmaz) */
@@ -928,6 +950,37 @@ class Game {
     for (const a of this.followers()) a.pos.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z + (Math.random() - 0.5) * 3 - 2);
   }
 
+  /** Otomatik yürüme: işarete ya da görev hedefine (gerekirse geçitlerden geçerek) */
+  setAutoWalk(on) {
+    if (on && !this.guideTarget) { this.ui.log('Gidilecek hedef yok. Haritaya işaret koy ya da görev al.', 'bad'); on = false; }
+    this.autoWalk = on;
+    this.awStuck = 0; this.awDetour = 0; this.awLast = null;
+    if (on) this.ui.log(`Otomatik yürüyüş: ${this.guideTarget.label}`, 'good');
+  }
+
+  /** Bu karede yürünecek dünya yönü (null: dur) */
+  autoWalkStep(dt) {
+    const p = this.player, t = this.guideTarget;
+    if (!t || p.dead || this.traveling) { if (!t) this.setAutoWalk(false); return null; }
+    const dx = t.x - p.pos.x, dz = t.z - p.pos.z, d = Math.hypot(dx, dz);
+    const arrive = t.portal != null ? 2.2 : Math.max(2.2, (t.r || 3) * (t.zone ? 0.6 : 0.8));
+    if (d < arrive) {
+      if (t.portal != null && this.world.portals[t.portal]) { this.travel(this.world.portals[t.portal]); return null; }
+      this.setAutoWalk(false);
+      this.ui.log('Hedefe vardın.', 'good');
+      return null;
+    }
+    // takılma tespiti: ilerleme yoksa bir süre yana sap
+    this.awT = (this.awT || 0) + dt;
+    if (this.awT > 0.5) {
+      if (this.awLast && Math.hypot(p.pos.x - this.awLast.x, p.pos.z - this.awLast.z) < 0.5) { this.awDetour = 0.9; this.awSide = -(this.awSide || 1); }
+      this.awLast = { x: p.pos.x, z: p.pos.z }; this.awT = 0;
+    }
+    let a = Math.atan2(dx, dz);
+    if (this.awDetour > 0) { this.awDetour -= dt; a += this.awSide * 1.2; }
+    return { x: Math.sin(a), z: Math.cos(a) };
+  }
+
   /** Haritaya konan işaret (null: kaldır) */
   setPin(pin) {
     this.pin = pin;
@@ -958,10 +1011,19 @@ class Game {
 
     // Kamera (sağ el)
     inp.consumeCam(); // serbest kamera kapalı
-    this.autoCamera(dt, inp.getMove());
+    const mvIn = inp.getMove();
+    if (this.autoWalk && (Math.hypot(mvIn.x, mvIn.y) > 0.15 || inp.pressed.has('autowalk'))) { this.setAutoWalk(false); inp.pressed.delete('autowalk'); }
+    if (inp.pressed.has('autowalk')) this.setAutoWalk(true);
+    const autoDir = this.autoWalk ? this.autoWalkStep(dt) : null;
+    this.autoCamera(dt, autoDir ? { x: 0, y: 1 } : mvIn);
 
     // Aksiyonlar
-    const mv = inp.getMove();
+    let mv = mvIn;
+    if (autoDir) {
+      // dünya yönünü joystick girdisine çevir (Player.update'in tersi)
+      const sn = Math.sin(this.moveYaw), cs = Math.cos(this.moveYaw);
+      mv = { x: autoDir.x * cs - autoDir.z * sn, y: -(autoDir.x * sn + autoDir.z * cs) };
+    }
     if (inp.pressed.has('bag')) this.ui.toggleInventory();
     if (inp.pressed.has('map')) this.ui.toggleMap();
     if (inp.pressed.has('attack') || inp.held.has('attack')) p.tryAttack(this);
@@ -992,6 +1054,7 @@ class Game {
     if (this.ui.baseOpen && this.interactTarget?.kind !== 'build') this.closeBase();
     if (this.ui.dialogOpen && this.interactTarget?.kind !== 'npc') this.quests.close();
     if (this.smith.open && this.interactTarget?.kind !== 'smith') this.smith.close();
+    if (this.camp.open && !(this.interactTarget?.kind === 'way' && this.camp.open === 'travel') && !(this.interactTarget?.kind === 'board' && this.camp.open === 'daily')) this.camp.close();
     this.saveTimer -= dt;
     if (this.saveTimer <= 0) { this.saveTimer = 20; this.save(); }
     // Ölüleri temizle
@@ -1021,6 +1084,7 @@ class Game {
         const left = this.inventory.add(pk.id, pk.qty, pk.plus);
         if (left > 0) { pk.qty = left; this.ui.log('Envanter dolu!', 'bad'); continue; }
         this.ui.loot(pk.id, pk.qty, pk.plus);
+        if (pk.id === 'bone') this.camp.on('bone', pk.qty);
         this.scene.remove(pk.root);
         this.pickups.splice(i, 1);
       }

@@ -259,17 +259,27 @@ export const NPCS = {
   vadi: {
     quest: { name: 'Yaşlı Bekçi', model: KC + 'character-keeper.glb', x: 4.5, z: 6.5, rot: Math.PI * 0.85 },
     smith: { name: 'Usta Doran', title: 'Demirci', model: 'k/mini-arena/character-soldier.glb', x: 5.5, z: -6, rot: -2.4, anvil: [6.9, -7.6, 0.6] },
+    way: { x: -6.5, z: -7.5 }, board: { x: 7.5, z: 5, rot: -1.2 },
   },
   mezar: {
     quest: { name: 'Fısıldayan Elva', model: KC + 'character-ghost.glb', x: -3.6, z: 77.5, rot: 0.6 },
     smith: { name: 'Kemikçi Mort', title: 'Demirci', model: KC + 'character-skeleton.glb', tint: 0xc9b59a, x: 3.8, z: 77.5, rot: -0.6, anvil: [5.8, 77.8, -1.3] },
+    way: { x: -7, z: 84 }, board: { x: 7, z: 83, rot: -2.4 },
   },
   kizil: {
     quest: { name: 'Avcı Lera', model: 'k/mini-forest/character-archer.glb', x: -3.6, z: 77.5, rot: 0.6 },
     smith: { name: 'Demirci Grul', title: 'Demirci', model: 'k/mini-dungeon/character-orc.glb', x: 3.8, z: 77.5, rot: -0.6, anvil: [5.8, 77.8, -1.3] },
+    way: { x: -7, z: 84 }, board: { x: 7, z: 83, rot: -2.4 },
   },
 };
 export const NPC = NPCS.vadi.quest; // geriye dönük
+
+/** Bir adaya girmek için gereken seviye (oraya açılan geçitlerin en düşüğü) */
+export function mapReq(id) {
+  let r = Infinity;
+  for (const m of Object.values(MAPS)) for (const pt of m.portals) if (pt.to === id) r = Math.min(r, pt.req);
+  return r === Infinity ? 1 : r;
+}
 
 /* ======================= GÖREVLER ======================= */
 // giver: görevi veren ada NPC'si · turnIn: teslim edilen ada (yoksa giver)

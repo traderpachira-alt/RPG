@@ -71,6 +71,28 @@ const WATER_ZONE = (z) => z.biome === 'pond';
 
 const tmp = new THREE.Vector3();
 
+const _fadeCache = new Map();
+/** Bir nesnenin malzemelerini yarı saydam kopyalarıyla değiştirir / geri alır */
+function setFade(root, on) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (on) {
+      if (o.userData.m0) return;
+      o.userData.m0 = o.material;
+      const fade = (m) => {
+        let f = _fadeCache.get(m);
+        if (!f) { f = m.clone(); f.transparent = true; f.opacity = 0.28; f.depthWrite = false; _fadeCache.set(m, f); }
+        return f;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(fade) : fade(o.material);
+      o.userData.cs0 = o.castShadow; o.castShadow = false;
+    } else if (o.userData.m0) {
+      o.material = o.userData.m0; o.userData.m0 = null;
+      if (o.userData.cs0) o.castShadow = true;
+    }
+  });
+}
+
 export class World {
   /** @param map MAPS içinden harita tanımı */
   constructor(scene, map) {
@@ -331,6 +353,23 @@ export class World {
   removeFires(parent) { this.fires = this.fires.filter((f) => f.parent !== parent); }
   removeColliders(tag) { this.colliders = this.colliders.filter((c) => c.tag !== tag); }
 
+  /** Kamera ile karakter arasında kalan ağaç/kaya/yapıları yarı saydam yapar */
+  #fadeOccluders(cam, tgt) {
+    const dx = tgt.x - cam.x, dz = tgt.z - cam.z, len2 = dx * dx + dz * dz || 1;
+    this.faded ??= new Set();
+    const now = new Set();
+    for (const c of this.colliders) {
+      if (!c.root || c.noFade) continue;
+      const t = ((c.x - cam.x) * dx + (c.z - cam.z) * dz) / len2;
+      if (t < 0.02 || t > 0.97) continue;
+      const px = cam.x + dx * t - c.x, pz = cam.z + dz * t - c.z;
+      if (px * px + pz * pz < (c.canopy + 0.6) ** 2) now.add(c.root);
+    }
+    for (const r of this.faded) if (!now.has(r)) setFade(r, false);
+    for (const r of now) if (!this.faded.has(r)) setFade(r, true);
+    this.faded = now;
+  }
+
   /* ---------------- Uzak haritalarda giriş karakolu ---------------- */
   #outpost() {
     const h = this.map.hub;
@@ -344,6 +383,30 @@ export class World {
   }
 
   /* ---------------- Geçitler ---------------- */
+  /** Kamp ışınlanma taşı: dikilitaş + yerde dönen girdap */
+  waystone(x, z, color = 0x9d7bff) {
+    const root = this.prop('obeliskN', x, z, 0);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { t: { value: 0 }, col: { value: new THREE.Color(color) } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float t; uniform vec3 col; varying vec2 vU;
+        void main(){ vec2 p = vU * 2.0 - 1.0; float r = length(p); if (r > 1.0 || r < 0.25) discard;
+          float a = atan(p.y, p.x);
+          float sw = sin(a * 4.0 - r * 8.0 + t * 3.0) * 0.5 + 0.5;
+          float k = smoothstep(1.0, 0.8, r) * smoothstep(0.25, 0.45, r) * (0.3 + 0.7 * sw);
+          gl_FragColor = vec4(col * k * 1.4, k); }`,
+    });
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mat);
+    disc.rotation.x = -Math.PI / 2; disc.position.set(x, 0.07, z);
+    this.add(disc);
+    const light = new THREE.PointLight(color, 6, 9, 1.6);
+    light.position.set(x, 2.2, z); this.add(light);
+    const w = { x, z, mat, root };
+    (this.waystones ??= []).push(w);
+    return w;
+  }
+
   #portals() {
     this.portals = [];
     const hub = this.map.hub;
@@ -650,6 +713,8 @@ export class World {
         this.emit(tmp.set(pt.x + pt.fwd.z * s, 0.4, pt.z - pt.fwd.x * s), { color: pt.color, count: 1, speed: 0.2, up: 2.2, gravity: 0.3, life: 1.4, size: 0.25, spread: 0.2 });
       }
     }
+    for (const w of this.waystones || []) w.mat.uniforms.t.value = this.time;
+    if (camera) this.#fadeOccluders(camera.position, target);
     this.sea.mat.uniforms.t.value = this.time;
     if (this.water) this.water.mat.emissive.setHSL(0.55, 0.7, 0.1 + Math.sin(this.time * 1.5) * 0.02);
     this.#updateParticles(dt, target);

@@ -39,6 +39,7 @@ export class UI {
     $('questBox').addEventListener('pointerdown', (e) => { e.stopPropagation(); $('questBox').classList.toggle('collapsed'); });
     $('mmWrap').addEventListener('click', () => this.toggleMap(true));
     $('pinClear').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.game.setPin(null); });
+    $('btnAuto').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.game.input.pressed.add('autowalk'); });
   }
 
   log(text, cls = '') {
@@ -264,6 +265,7 @@ export class UI {
       const sx = dx * cs - dz * sn, sy = dx * sn + dz * cs;
       tag.querySelector('.gArrow').style.transform = `rotate(${Math.atan2(sx, -sy)}rad)`;
       tag.classList.toggle('pin', gt.kind === 'pin');
+      $('btnAuto').classList.toggle('on', !!game.autoWalk);
       $('pinClear').classList.toggle('hidden', gt.kind !== 'pin');
       const txt = `${gt.label} · ${Math.round(Math.hypot(dx, dz))} m`;
       if ($('guideTxt').textContent !== txt) $('guideTxt').textContent = txt;
