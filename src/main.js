@@ -104,6 +104,7 @@ import { Quests } from './quests.js';
 import { Smith } from './smith.js';
 import { Camp } from './camp.js';
 import { Hunt } from './hunt.js';
+import { Dungeon, DAILY_RUNS } from './dungeon.js';
 import { Skills } from './skills.js';
 import { Guide, questTarget } from './guide.js';
 import { INV_SLOTS } from './inventory.js';
@@ -183,6 +184,7 @@ class Game {
     this.smith = new Smith(this);
     this.camp = new Camp(this);
     this.hunt = new Hunt(this);
+    this.dungeon = new Dungeon(this);
     this.skills = new Skills(this);
 
     $('loadTxt').classList.add('hidden');
@@ -275,7 +277,7 @@ class Game {
     this.applyBase();
     this.player.hp = this.player.maxHp;
     this.started = true;
-    this.enterMap(save?.map && MAPS[save.map] ? save.map : 'vadi');
+    this.enterMap(save?.map && MAPS[save.map] && !MAPS[save.map].dungeon ? save.map : 'vadi');
     $('loading').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('btnFull').addEventListener('click', () => this.fullscreen());
@@ -373,10 +375,12 @@ class Game {
     this.world = new World(this.scene, map);
     this.quests.npc = null;
     if (map.base) this.base.build(this.world); else this.base.world = null;
-    // her adanın kampında görevci ve demirci
-    this.quests.spawnNpc(this.world, id);
-    this.smith.spawn(this.world, id);
-    this.camp.spawn(this.world, id);
+    // her adanın kampında görevci ve demirci (zindanda yok)
+    if (NPCS[id]) {
+      this.quests.spawnNpc(this.world, id);
+      this.smith.spawn(this.world, id);
+      this.camp.spawn(this.world, id);
+    } else { this.smith.npc = null; this.camp.way = this.camp.board = null; }
     this.hunt.enter();
     this.zoneState = map.zones.map((z) => ({ ...z, members: [], timers: [] }));
     for (const zs of this.zoneState) for (let i = 0; i < zs.count; i++) this.spawnMonster(zs);
@@ -402,14 +406,30 @@ class Game {
     this.pin = null; this.moveYaw = null;
     this.updateCamera(0, true);
     this.ui.setMap(map);
-    if (this.started && this.lastBannerMap !== id) this.ui.banner(map.name, map.base ? 'Üs · Güvenli bölge' : `Yaratıklar Sv.${Math.min(...map.zones.map((z) => MONSTERS[z.type].level))}–${Math.max(...map.zones.map((z) => MONSTERS[z.type].level))}`, 'soul');
+    if (map.dungeon) this.dungeon.enter(); else if (this.dungeon.active) this.dungeon.leave();
+    if (this.started && this.lastBannerMap !== id && !map.dungeon) this.ui.banner(map.name, map.base ? 'Üs · Güvenli bölge' : `Yaratıklar Sv.${Math.min(...map.zones.filter((z) => !z.boss).map((z) => MONSTERS[z.type].level))}–${Math.max(...map.zones.filter((z) => !z.boss).map((z) => MONSTERS[z.type].level))}`, 'soul');
     this.lastBannerMap = id;
     this.save();
   }
 
+  /** Ekranı karartıp işlemi yap */
+  fadeOut(fn) {
+    if (this.traveling) return;
+    this.traveling = true;
+    $('fade').classList.add('on');
+    setTimeout(() => { fn(); setTimeout(() => { $('fade').classList.remove('on'); this.traveling = false; }, 120); }, 380);
+  }
+
+  /** Bugün kalan kule giriş hakkı */
+  get kuleRuns() { const d = this.camp.ensureDaily(); return DAILY_RUNS - (d.kule || 0); }
+
   /** Işınlanma taşı: başka adanın kampına geç */
   teleport(id) {
-    if (this.traveling || this.player.dead) return;
+    if (this.traveling) return;
+    if (MAPS[id].dungeon) {
+      if (this.kuleRuns <= 0) { this.ui.log('Bugünlük kule giriş hakkın bitti.', 'bad'); return; }
+      const d = this.camp.ensureDaily(); d.kule = (d.kule || 0) + 1;
+    }
     this.traveling = true;
     $('fade').classList.add('on');
     setTimeout(() => {
@@ -440,6 +460,7 @@ class Game {
     }
     if (this.smith.near(pos)) return { kind: 'smith', label: 'Demirci' };
     if (this.camp.nearWay(pos)) return { kind: 'way', label: 'Işınlan' };
+    if (this.dungeon.nearGate(pos)) return { kind: 'gate', label: this.dungeon.gateLabel };
     if (this.camp.nearBoard(pos)) return { kind: 'board', label: this.camp.readyCount ? 'Günlük · Ödül!' : 'Günlük' };
     const b = this.world.map.base ? this.base.nearest(pos) : null;
     if (b) return { kind: 'build', key: b, label: BUILDINGS[b].name };
@@ -455,6 +476,7 @@ class Game {
     if (it.kind === 'npc') this.quests.open();
     else if (it.kind === 'smith') this.smith.show();
     else if (it.kind === 'way') this.camp.show('travel');
+    else if (it.kind === 'gate') this.dungeon.useGate();
     else if (it.kind === 'board') this.camp.show('daily');
     else if (it.kind === 'build') this.openBase(it.key);
     else if (it.kind === 'portal') this.travel(it.pt);
@@ -958,6 +980,12 @@ class Game {
   }
 
   onPlayerRespawn() {
+    if (this.dungeon.active) {
+      this.ui.log('Kulede düştün; kampa geri döndün.', 'bad');
+      this.dungeon.leave();
+      this.enterMap('vadi');
+      return;
+    }
     for (const m of this.monsters) if (m.team === 'enemy' && m.state === 'chase') { m.state = 'return'; m.target = null; }
     const sp = this.respawnPoint();
     for (const a of this.followers()) a.pos.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z + (Math.random() - 0.5) * 3 - 2);
@@ -1054,6 +1082,7 @@ class Game {
     for (const m of this.monsters) m.update(dt, this);
     this.skills.update(dt);
     this.hunt.update(dt);
+    this.dungeon.update(dt);
     this.updateProjectiles(dt);
     this.quests.update(dt, p);
     this.smith.update(dt, p);

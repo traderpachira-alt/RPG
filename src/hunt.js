@@ -33,15 +33,15 @@ export class Hunt {
   }
 
   /* ---------- Elitler ---------- */
-  maybeElite(m) {
-    if (m.def.boss || m.def.static || Math.random() > ELITE_CHANCE) return;
+  maybeElite(m, force = false) {
+    if (m.def.boss || m.def.static || (!force && Math.random() > ELITE_CHANCE)) return;
     const keys = Object.keys(AFFIX), a = keys[Math.floor(Math.random() * keys.length)];
     m.affix = a;
     m.title = `${AFFIX[a].name} ${m.def.name}`;
     m.maxHp = m.hp = Math.round(m.maxHp * 3);
     m.dmg = Math.round(m.dmg * (a === 'rage' ? 2.1 : 1.6));
     if (a === 'fast') m.speedMul = 1.45;
-    m.xpVal = m.def.xp * 4;
+    m.xpVal = (m.xpVal ?? m.def.xp) * 4;
     m.gearChance = 0.6;
     m.model.scale.multiplyScalar(1.22);
     // ayak altında renkli parıltı halkası

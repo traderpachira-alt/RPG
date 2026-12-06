@@ -69,11 +69,11 @@ export class Camp {
     $('campTitle').textContent = 'Işınlanma Taşı';
     const rows = Object.values(MAPS).map((m) => {
       const req = mapReq(m.id), here = m.id === g.mapId, lock = lvl < req;
-      const lv = m.zones.map((z) => MONSTERS[z.type].level);
-      const sub = m.base ? 'Üs · güvenli bölge' : `Yaratıklar Sv.${Math.min(...lv)}–${Math.max(...lv)}`;
+      const lv = m.zones.filter((z) => !z.boss).map((z) => MONSTERS[z.type].level);
+      const sub = m.dungeon ? `Zindan · 5 kat · bugün kalan giriş ${g.kuleRuns}` : m.base ? 'Üs · güvenli bölge' : `Yaratıklar Sv.${Math.min(...lv)}–${Math.max(...lv)}`;
       return `<div class="cpRow ${lock ? 'locked' : ''} ${here ? 'here' : ''}"><i class="cpDot" style="background:#${(Object.values(MAPS).flatMap((o) => o.portals).find((pt) => pt.to === m.id)?.color ?? 0x9d7bff).toString(16).padStart(6, '0')}"></i>
         <div class="cpInfo"><b>${m.name}</b><span>${sub}</span></div>
-        <button class="btn" data-to="${m.id}" ${here || lock ? 'disabled' : ''}>${here ? 'Buradasın' : lock ? `Sv.${req}` : 'Işınlan'}</button></div>`;
+        <button class="btn" data-to="${m.id}" ${here || lock || (m.dungeon && g.kuleRuns <= 0) ? 'disabled' : ''}>${here ? 'Buradasın' : lock ? `Sv.${req}` : m.dungeon ? 'Gir' : 'Işınlan'}</button></div>`;
     });
     $('campBody').innerHTML = `<p class="cpNote">Bütün kamplardaki taşlar birbirine bağlıdır. Seviyen yettiği her adanın kampına geçebilirsin.</p><div class="cpList">${rows.join('')}</div>`;
     $('campBody').querySelectorAll('button[data-to]').forEach((b) => b.addEventListener('click', () => { this.close(); g.teleport(b.dataset.to); }));

@@ -35,6 +35,13 @@ export const MONSTERS = {
     name: 'Lanetli Dikilitaş', model: 'k/graveyard/pillar-obelisk.glb', size: 3.6, level: 1, measure: 'height', static: true, tint: 0x5a4a78,
     hp: 600, dmg: 0, speed: 0, atkRange: 0, atkCd: 99, xp: 0, anims: {}, gear: 0, drops: [],
   },
+  // Karanlık Kule'nin efendisi
+  lich: {
+    name: 'Ölümsüz Lich', model: 'k/graveyard/character-skeleton.glb', size: 4.2, level: 20, measure: 'height', boss: true, tint: 0xb79aff,
+    weapon: 'k/mini-dungeon/weapon-sword.glb',
+    hp: 16000, dmg: 52, speed: 3.6, atkRange: 3.0, atkCd: 1.3, xp: 6000, anims: HUMANOID,
+    gear: 1, drops: [['coin', 800, 1400, 1], ['stone', 6, 9, 1], ['essence', 5, 8, 1]],
+  },
   // Bölge patronları
   queen: {
     name: 'Kovan Kraliçesi', model: 'k/cube-pets/animal-bee.glb', size: 2.8, level: 6, fly: 1.2, boss: true, tint: 0xffc23a,
@@ -246,6 +253,20 @@ export const MAPS = {
   },
 };
 
+// Karanlık Kule: boşlukta asılı kule tepesi. Kat kat dalgalar, 5. katta patron. Işınlanma taşından girilir.
+MAPS.kule = {
+  name: 'Karanlık Kule', size: 70, seed: 9, hub: { x: 0, z: 17, r: 3 }, spawn: { x: 0, z: 16 }, dungeon: true, req: 10,
+  theme: {
+    horizon: 0x2a1838, top: 0x0a0612, mid: 0x2a1a3a, fog: [26, 70],
+    hemi: [0x9a86d8, 0x1a1420, 0.9], sun: [0xc9b0ff, 1.1], ground: { base: '#4a4458', hue: 265, sat: 10 },
+    dirt: 0x3a3346, wisps: 0xb04aff, sand: 0x2a2433,
+    water: { shallow: 0x2a1446, deep: 0x07040f, foam: 0x8a5ad0 },
+  },
+  nature: [],
+  zones: [{ type: 'skeleton', x: 0, z: 0, r: 20, count: 0, respawn: 1e9, arena: true }],
+  portals: [],
+};
+
 for (const [id, m] of Object.entries(MAPS)) m.id = id;
 
 /* ======================= YETENEKLER ======================= */
@@ -302,6 +323,7 @@ export const NPC = NPCS.vadi.quest; // geriye dönük
 
 /** Bir adaya girmek için gereken seviye (oraya açılan geçitlerin en düşüğü) */
 export function mapReq(id) {
+  if (MAPS[id].req) return MAPS[id].req;
   let r = Infinity;
   for (const m of Object.values(MAPS)) for (const pt of m.portals) if (pt.to === id) r = Math.min(r, pt.req);
   return r === Infinity ? 1 : r;

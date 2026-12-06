@@ -117,7 +117,7 @@ export class World {
     this.#ground();
     this.#sea();
     this.#water();
-    if (!map.base) this.#outpost();
+    if (!map.base && !map.dungeon) this.#outpost();
     this.#portals();
     this.#biomes();
     this.#nature();
@@ -460,6 +460,26 @@ export class World {
     }
   }
 
+  /* ---------------- Karanlık Kule: sütun halkası, mangallar, mezar süsleri ---------------- */
+  #arena() {
+    const R = 21;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      this.prop('column', Math.cos(a) * R, Math.sin(a) * R, -a);
+      if (i % 3 === 1) {
+        const bx = Math.cos(a) * (R - 3.5), bz = Math.sin(a) * (R - 3.5);
+        this.prop('lanternC', bx, bz, -a, { collide: false });
+        this.fire(bx, 1.6, bz, { size: 0.6, light: true, color: 0xb04aff });
+      }
+      if (i % 3 === 2) this.prop('graveDec', Math.cos(a) * (R - 2.5), Math.sin(a) * (R - 2.5), -a + Math.PI / 2);
+    }
+    // ortada rün dairesi (kat geçidi burada açılır)
+    const rune = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.8, 48), new THREE.MeshBasicMaterial({ color: 0x8a5ad0, transparent: true, opacity: 0.5, depthWrite: false }));
+    rune.rotation.x = -Math.PI / 2; rune.position.y = 0.06;
+    this.add(rune);
+    this.wispCloud?.(0, 0, 18, 30, 0xb04aff);
+  }
+
   /* ---------------- Bölge süslemeleri ---------------- */
   #biomes() {
     const r = rng(4242 + this.map.seed);
@@ -515,6 +535,7 @@ export class World {
 
   /* ---------------- Doğa: ağaç/kaya (çarpışmalı) + çimen/çiçek (instanced) ---------------- */
   #nature() {
+    if (this.map.dungeon) { this.#arena(); return; }
     const r = rng(1234 + this.map.seed);
     const blocked = (x, z, pad, big) => {
       const hub = this.map.hub;
@@ -580,6 +601,7 @@ export class World {
     // Bölge sınırını belli eden soluk halka
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xf0c66a, transparent: true, opacity: 0.22, depthWrite: false });
     for (const zn of this.zones) {
+      if (zn.arena) continue;
       const ring = new THREE.Mesh(new THREE.RingGeometry(zn.r - 0.12, zn.r + 0.12, 64), ringMat);
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(zn.x, 0.05, zn.z);

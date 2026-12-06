@@ -274,7 +274,7 @@ export class UI {
     }
     if (this.mapOpen) this.drawBigMap(game);
 
-    const qh = game.quests.hudText();
+    const qh = game.dungeon?.active ? game.dungeon.hudText() : game.quests.hudText();
     if (this.qh !== qh) {
       if (this.qh !== undefined) { const qb = $('questBox'); qb.classList.remove('flash'); void qb.offsetWidth; qb.classList.add('flash'); }
       this.qh = qh; $('quest').innerHTML = qh;
@@ -448,7 +448,7 @@ export class UI {
     ctx.font = '600 11px Cinzel, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const P = (x, z) => [S / 2 + x * k, S / 2 + z * k];
     const label = (txt, x, z, col) => { const [px, py] = P(x, z); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(txt, px, py); ctx.fillStyle = col; ctx.fillText(txt, px, py); };
-    for (const z of game.world.map.zones) label(`${MONSTERS[z.type].name} · Sv.${MONSTERS[z.type].level}`, z.x, z.z + z.r + 5, '#ffcfb8');
+    for (const z of game.world.map.zones) if (!z.arena) label(`${MONSTERS[z.type].name} · Sv.${MONSTERS[z.type].level}`, z.x, z.z + z.r + 5, '#ffcfb8');
     for (const pt of game.world.map.portals) { const d = Math.hypot(pt.x, pt.z) || 1; label(MAPS[pt.to].name, pt.x + pt.x / d * 11, pt.z + pt.z / d * 11, '#e8d6ff'); }
     label(game.world.map.base ? 'Üs' : 'Kamp', game.world.map.hub.x, game.world.map.hub.z - 4, '#f0d49a');
     this.#drawMarks(ctx, game, P, 0, Math.PI - game.player.root.rotation.y);
