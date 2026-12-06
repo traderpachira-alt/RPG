@@ -28,9 +28,20 @@ Three.js ile tarayıcıda çalışan, third-person kameralı, mobilde **yatay** 
   - Görevler adaya bağlıdır: her görevi kendi adasının görevcisi verir ve teslim alır (ada geçiş görevleri varılan adada teslim edilir). Başka adanın görevcisi seni doğru kişiye yönlendirir. `!` yeni görev, `?` teslim.
   - Zincir: Vadi 8 görev (aralarında *Demirin Sesi*: demircide bir eşya güçlendir) → Mezarlık 4 → Kızıl Orman 3.
 - **Demirci (⚒):** Güçlendirme envanterden yapılamaz, yalnızca ada demircilerinde.
-  - **Güçlendir:** kuşanılı ya da çantadaki eşya; mevcut → sonraki istatistik, bedel, şans. Başarısızlıkta malzemeler gider, eşya korunur.
+  - **Güçlendir:** kuşanılı ya da çantadaki eşya; mevcut → sonraki istatistik, bedel, şans. Bedel aşama aşama büyür: Altın + Kemik + Maden, +3'ten itibaren **Ruh Taşı**, +6'dan itibaren **Lanetli Öz**. +0…+6 arası başarısızlıkta yalnızca malzemeler gider; **+7 ve üstü denemelerde başarısızlık eşyayı 1 seviye düşürür**, elinde **Kutsama Parşömeni** varsa (kutucuk) seviye korunur.
+  - **Efsun:** **Efsun Parşömeni** ile eşyaya rastgele ek özellik ekle (en fazla 3) ya da hepsini yeniden belirle: büyü gücü, can, büyü hasarı %, iskelet gücü %, kritik, bekleme, savunma. Değerler eşya seviyesiyle büyür. Düşen eşyalar zaten 0–2 efsunla gelebilir.
+  - **Taş:** Silah ve cübbede 1 taş yuvası (+7'de 2). Kan Yakutu (+büyü hasarı), Zümrüt (+iskelet gücü), Safir (−bekleme), Oniks (+can). Dolu yuvaya takılan taş eskisini kırar.
   - **Satın al:** adanın stoğundan oyuncu seviyesinin en fazla 1 üstüne kadar eşya (seviyesi yetmeyenler kilitli) + can iksiri.
-  - **Sat:** çantadaki eşyalar (kuşanılı olanlar satılmaz).
+  - **Sat / Parçala:** çantadaki eşyayı altına sat ya da parçalayıp kemik, maden, Ruh Taşı, Lanetli Öz, Efsun Parşömeni gibi malzemeye çevir (kuşanılı olanlar satılmaz).
+- **Setler:** Ruh Avcısı, Kan Ayini, Uçurum, Ölüler Kralı. Aynı setten 2 ve 3 parça kuşanınca ek bonuslar açılır (eşya kartında görünür).
+- **Lanetli Dikilitaşlar:** Adalara ara ara dikilitaş düşer. Vurdukça %75/50/25'te yaratık dalgaları çağırır; kırılınca bol ganimet (taş, öz, efsun, mücevher, eşya).
+- **Elitler ve patronlar:** Normal yaratıkların bir kısmı elit doğar (Hızlı, Zırhlı, Vampir, Öfkeli). Her adada bir bölge patronu: Kovan Kraliçesi, Kemik Lordu, Kan Lordu; patronlar yere vurmadan önce kırmızı alanla uyarır ve yardımcı çağırır.
+- **Karanlık Kule (Sv.10):** 5 katlı zindan, günde 3 giriş. Her katta 2 dalga, son katta Lich ve vampir muhafızları. Işınlanma taşından girilir.
+- **Karakter paneli (portre ya da C):** Her seviyede 3 **stat puanı** (Zekâ, Ruh, Dayanıklılık, Çeviklik). Yetenek puanlarıyla yetenekler 10. seviyeye; **Yetenek Kitabı** ile 11–14 Usta, 15 Büyük Usta. **Biyolog** görevi: yaratık parçalarını teslim et, kalıcı bonus kazan. Statlar altınla sıfırlanabilir.
+- **Kamp yapıları:** **Işınlanma Taşı** (kamplar ve zindan arası yolculuk) ve **Günlük Görevler** tahtası (her gün 3 görev + üçü bitince bonus sandık).
+- **Otomatik yürüme:** Görev yönlendirmesinin yanındaki **Oto** tuşu (G) karakteri hedefe ya da haritadaki işarete yürütür; gerekirse geçitten geçer. Joystick'e dokununca durur.
+- **Binek — Kemik Küheylan (Sv.8):** Lanetli Mezarlık kampındaki **Ölü Ahırı**'nda görevi al; mezarlık yaratıklarından 6 **Küheylan Kemiği**, bir elit/patron/dikilitaştan **Gölge Yelesi** topla, ayini yap. Dirilen iskelet ata sağ üstteki at tuşu ya da **H** ile binilir: %60 daha hızlı. Saldırınca ya da büyü yapınca otomatik inilir; zindanda kullanılmaz.
+- Kamera önündeki ağaç, kaya ve binalar yarı saydam olur.
 - **Kayıt:** İlerleme tarayıcıda (localStorage) otomatik saklanır. Başlangıçta **Devam Et / Yeni Oyun**.
 - Metin2 tarzı **spawn bölgeleri**: bölgeye giren olunca bütün grup saldırır, uzaklaşınca geri dönüp iyileşirler.
 - **Ekipman + güçlendirme (+0…+9):** Asa / Cübbe / Takı. **+4 / +7 / +9** eşiklerinde eşyanın görünümü değişir (Sıradan → Büyülü → Nadir → Efsanevi):
@@ -53,6 +64,10 @@ Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altı
 | İskelet: Saldır ↔ Geri (tek tuş) | ⚑ / ↩ | Z veya X |
 | Konuş / demirci / üs / geçit | Beliren mor tuş | E |
 | Envanter | 🎒 (sağ üst) | I / B / Tab |
+| Karakter paneli | Portre | C |
+| Binek | At tuşu (sağ üst) | H |
+| Otomatik yürüme | Oto | G |
+| Harita | Mini harita | M |
 
 ## Arayüz (UI/UX)
 
@@ -89,7 +104,13 @@ npm run build    # dist/ klasörüne statik çıktı (herhangi bir statik sunucu
 - `src/skills.js` — seviyeyle açılan yetenekler
 - `src/base.js` — üs binaları, seviyeleri, panel
 - `src/quests.js` — ada görevcileri, diyalog ve adaya bağlı görev zinciri
-- `src/smith.js` — ada demircileri: güçlendirme, alım, satım
+- `src/smith.js` — ada demircileri: güçlendirme, efsun, taş, alım, satım, parçalama
+- `src/items.js` — efsunlar, taşlar, setler, güçlendirme bedelleri, parçalama
+- `src/camp.js` — ışınlanma taşı ve günlük görevler
+- `src/hunt.js` — dikilitaşlar, elitler, patron yapay zekâsı
+- `src/dungeon.js` — Karanlık Kule zindanı
+- `src/progress.js` — stat puanları, yetenek ustalığı, biyolog
+- `src/mount.js` — Kemik Küheylan binek görevi ve prosedürel at modeli
 - `src/necro.js` — nekromant kostümü (kemik taç, kaburga, omuz kafatasları), asa modeli ve kademe görselleri
 - `src/input.js` — sanal joystick, kamera sürükleme, tuşlar, klavye
 - `src/ui.js` — HUD, can barları, hasar yazıları, mini harita, envanter paneli
