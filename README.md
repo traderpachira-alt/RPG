@@ -56,7 +56,7 @@ Sol başparmak **yalnızca hareket**; bütün komutlar sağ başparmağın altı
 | | Mobil (yatay) | PC |
 |---|---|---|
 | Hareket | Sol yarıda dokunduğun yerde joystick | WASD / ok tuşları |
-| Kamera (16,5 m) | Otomatik: yürürken karakterin arkasına geçer | — |
+| Kamera (16,5 m) | Sağ tarafta boş yere sürükle: serbest döndür. İleri koşarken kendiliğinden arkaya geçer | Sol tık sürükle |
 | Saldırı | ⚔ (basılı tut = sürekli) | Space / sol tık |
 | Ölü Dirilt | ☠ | R / F |
 | Yetenekler | ⛨ ✸ ❦ ♜ | 1 / 2 / 3 / 4 |
