@@ -55,6 +55,7 @@ Mobil ARPG düzeni temel alınarak tasarlandı; tüm çizimler özgün CSS/SVG'd
 - **Diyalog:** NPC portreli alt çekmece. **Üs paneli:** bina ikonları ve seviye noktaları.
 - **Harita:** mini haritaya dokununca tüm ada açılır (bölgeler, geçitler, görev hedefi). Haritaya dokunarak **işaret** konur; zemindeki oklar ve ışık sütunu oraya götürür (tekrar dokun / ✕ ile kalkar). Kısayol: M.
 - **Yön gösterici:** aktif görevin hedefi (bölge, bina, NPC ya da başka haritaya giden geçit) zeminde akan altın oklar, hedefte ışık sütunu ve görev kutusunun altında yön oku + mesafe ile gösterilir.
+- **Yetenek kartı:** bir yetenek tuşunu basılı tutunca hasar, süre, bekleme gibi ayrıntılar açılır; bırakınca kapanır (basılı tutunca yetenek harcanmaz, kısa dokunuş kullanır).
 - **Kamera:** bir süre koşunca kamera karakterin arkasına geçer ve sen kamerayı sürükleyene kadar orada kalır.
 - **Adalar:** her harita denizle çevrili bir ada; kıyıda kumsal ve köpüren dalgalar var.
 - Yerdeki ekipman nadirlik renginde ışık sütunu yayar. Başlık yazı tipi: Cinzel (OFL).

@@ -154,6 +154,7 @@ export class Player extends Actor {
     if (head) this.dress = dressHead(head);
     this.summonCd = 0;
     this.auraT = 0;
+    this.#stateRun();
     this.recalc();
     this.hp = this.maxHp;
     this.play('idle', 0);
@@ -315,6 +316,47 @@ export class Player extends Actor {
     if (this.atkLock <= 0) this.play(moving ? 'run' : 'idle');
   }
 
+  /**
+   * Hazır 'sprint' klibi sekerek, neşeli bir koşu. Ondan ağır başlı bir yürüyüş türetilir:
+   * zıplama (gövde yükselip alçalması) büyük ölçüde bastırılır, kollar gövdeye yakın tutulur,
+   * gövde hafif öne eğilir, baş sabit kalır ve adımlar biraz yavaşlar.
+   */
+  #stateRun() {
+    const src = this.actions.run?.getClip(), idle = this.actions.idle?.getClip();
+    if (!src) return;
+    const restQ = (node) => {
+      const tr = idle?.tracks.find((t) => t.name === node + '.quaternion');
+      return tr ? new THREE.Quaternion().fromArray(tr.values, 0) : new THREE.Quaternion();
+    };
+    const lean = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.16);
+    const q = new THREE.Quaternion(), r = new THREE.Quaternion();
+    // düğüm başına: dinlenme pozuna doğru ne kadar çekilsin (1 = tamamen sabit)
+    const calm = { 'arm-left': 0.62, 'arm-right': 0.7, head: 0.75, torso: 0.55, 'leg-left': 0.2, 'leg-right': 0.2 };
+    const tracks = src.tracks.map((t0) => {
+      const t = t0.clone();
+      const [node, prop] = t.name.split('.');
+      if (prop === 'position') {
+        // dikey sekmeyi %80 azalt
+        const v = t.values; let mean = 0, n = v.length / 3;
+        for (let i = 0; i < n; i++) mean += v[i * 3 + 1];
+        mean /= n;
+        for (let i = 0; i < n; i++) v[i * 3 + 1] = mean + (v[i * 3 + 1] - mean) * 0.2;
+      } else if (prop === 'quaternion' && calm[node] != null) {
+        const rest = restQ(node), v = t.values;
+        for (let i = 0; i < v.length; i += 4) {
+          q.fromArray(v, i).slerp(rest, calm[node]);
+          if (node === 'torso') q.premultiply(lean);
+          if (node === 'head') q.premultiply(r.copy(lean).invert()); // bakış yine ileride
+          q.toArray(v, i);
+        }
+      }
+      return t;
+    });
+    const clip = new THREE.AnimationClip('stately-run', src.duration, tracks);
+    this.actions.run = this.mixer.clipAction(clip);
+    this.actions.run.timeScale = 0.8;
+  }
+
   /** Nekromant aurası: asa ucunda büyü kıvılcımları, ayak dibinde süzülen ruh zerreleri */
   #aura(dt, game) {
     this.auraT += dt;
@@ -330,6 +372,11 @@ export class Player extends Actor {
       if (Math.random() < 0.5) {
         const a = Math.random() * Math.PI * 2;
         game.world.emit(tmp.set(this.pos.x + Math.cos(a) * 0.5, 0.1, this.pos.z + Math.sin(a) * 0.5), { color: c, count: 1, speed: 0.1, up: 0.9, gravity: 0.3, life: 1.1, size: 0.16, spread: 0.1 });
+      }
+      // koşarken cübbe eteğinden süzülen ruh izi
+      if (this.current === this.actions.run) {
+        const ry = this.root.rotation.y;
+        game.world.emit(tmp.set(this.pos.x - Math.sin(ry) * 0.45, 0.25, this.pos.z - Math.cos(ry) * 0.45), { color: c, count: 2, speed: 0.15, up: 0.35, gravity: 0.1, life: 0.9, size: 0.22, spread: 0.3 });
       }
     }
   }

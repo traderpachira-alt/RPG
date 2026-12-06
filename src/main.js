@@ -4,10 +4,46 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/cinzel/900.css';
 import { loadAll, instantiate, makeIcons, makePortraits } from './assets.js';
 import { ITEMS, MONSTERS, MAPS, PLAYER, CLASSES, GEAR, UPGRADE, SUMMON, SKILLS, NPC, BUILDINGS } from './config.js';
-import { makeStaff, setRobe } from './necro.js';
+import { makeStaff, setRobe, ROBES } from './necro.js';
 import { World, WORLD_MODELS, rng } from './world.js';
 
 /** Ekipmanın 3B görünümü: asalar kodla kurulur, cübbe = cübbeli nekromant figürü */
+/** Yalnızca cübbe (karaktersiz): blok tarzı etek, omuzluk, yen, kemer ve sırta düşmüş kapüşon */
+function makeRobeModel(key, size) {
+  const r = ROBES[key], c = new THREE.Color();
+  const mat = (col) => new THREE.MeshLambertMaterial({ color: col });
+  const coat = mat(c.setHSL(r.cape[0], r.cape[1] * 0.9, r.cape[2] * 0.2).getHex());
+  const cape = mat(c.setHSL(r.cape[0], r.cape[1], r.cape[2] * 0.36).getHex());
+  const hood = mat(r.hood), trim = mat(r.trim);
+  const g = new THREE.Group();
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
+  // etek: kare kesitli, aşağı doğru genişleyen gövde
+  const skirt = new THREE.CylinderGeometry(0.2, 0.34, 0.78, 4, 1); skirt.rotateY(Math.PI / 4);
+  add(skirt, coat, 0, 0.39, 0);
+  // sırttaki pelerin
+  add(new THREE.BoxGeometry(0.5, 0.74, 0.05), cape, 0, 0.42, -0.2, 0.12);
+  // omuzluk + yaka
+  add(new THREE.BoxGeometry(0.46, 0.1, 0.34), cape, 0, 0.8, -0.01);
+  add(new THREE.BoxGeometry(0.2, 0.08, 0.08), trim, 0, 0.82, 0.16);
+  // yenler (kollar), uçları süslü
+  for (const sx of [-1, 1]) {
+    const sl = new THREE.CylinderGeometry(0.06, 0.1, 0.46, 4, 1); sl.rotateY(Math.PI / 4);
+    add(sl, coat, sx * 0.27, 0.56, 0.01, 0, 0, sx * 0.22);
+    add(new THREE.BoxGeometry(0.15, 0.05, 0.15), trim, sx * 0.32, 0.34, 0.01, 0, 0, sx * 0.22);
+  }
+  // kemer, ön şerit
+  add(new THREE.BoxGeometry(0.47, 0.06, 0.47), trim, 0, 0.52, 0, 0, 0, 0).scale.set(1, 1, 0.97);
+  add(new THREE.BoxGeometry(0.06, 0.5, 0.02), trim, 0, 0.24, 0.27, -0.17);
+  add(new THREE.BoxGeometry(0.09, 0.09, 0.03), mat(0xe8d9a8), 0, 0.52, 0.245);
+  // sırta düşmüş kapüşon
+  add(new THREE.BoxGeometry(0.34, 0.24, 0.12), hood, 0, 0.78, -0.2, -0.3);
+  add(new THREE.BoxGeometry(0.13, 0.13, 0.06), hood, 0, 0.62, -0.27, -0.3, 0, Math.PI / 4);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.scale.setScalar(size / 0.85);
+  const root = new THREE.Group(); root.add(g);
+  return root;
+}
+
 function gearModel(id, size) {
   const g = GEAR[id];
   if (g?.staff) {
@@ -17,9 +53,7 @@ function gearModel(id, size) {
     return grp;
   }
   if (g?.robe) {
-    const { root, model } = instantiate(CLASSES.necro.model, size, { measure: 'height', recolor: 'robe_' + g.robe });
-    model.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
-    return root;
+    return makeRobeModel(g.robe, size);
   }
   const def = itemDef(id);
   return instantiate(def.model, size, { tint: def.tint }).root;
@@ -97,6 +131,8 @@ class Game {
     this.input = new Input();
     this.ui = new UI(this.camera, this.icons, this.portraits);
     this.ui.game = this;
+    this.input.onHoldTip = (a, el) => this.ui.showTip(a, el);
+    this.input.onHoldEnd = () => this.ui.hideTip();
     this.inventory = new Inventory();
     this.inventory.onChange = () => { this.ui.renderInventory(this); if (this.ui.baseOpen) this.base.renderPanel(this, this.ui.baseFocus); };
     this.base = new Base();

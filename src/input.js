@@ -97,16 +97,31 @@ export class Input {
   #setupButtons() {
     const map = { btnAttack: 'attack', btnRoll: 'roll', btnPotion: 'potion', btnBag: 'bag', btnAllyAttack: 'allyAttack', btnAllyRecall: 'allyRecall', btnSummon: 'summon',
       btnShield: 'shield', btnNova: 'nova', btnDrain: 'drain', btnGiant: 'giant', btnInteract: 'interact' };
+    // Basılı tutunca bilgi kartı açılan tuşlar. deferred: kısa dokunuşta BIRAKINCA kullanılır
+    // (uzun basışta yalnızca kart gösterilir, yetenek harcanmaz). Diğerleri basınca hemen çalışır.
+    const deferred = new Set(['summon', 'shield', 'nova', 'drain', 'giant', 'allyAttack', 'allyRecall']);
+    const tipped = new Set([...deferred, 'roll', 'potion']);
+    const HOLD = 380;
     for (const [id, action] of Object.entries(map)) {
       const el = document.getElementById(id);
+      let timer = null, tip = false;
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
         try { el.setPointerCapture(e.pointerId); } catch { /* bazı tarayıcılar reddedebilir */ }
         el.classList.add('pressed');
+        navigator.vibrate?.(6);
+        tip = false;
+        if (tipped.has(action)) timer = setTimeout(() => { tip = true; this.onHoldTip?.(action, el); navigator.vibrate?.(12); }, HOLD);
+        if (deferred.has(action)) return;
         this.pressed.add(action);
         this.held.add(action);
       });
-      const up = () => { el.classList.remove('pressed'); this.held.delete(action); };
+      const up = (e) => {
+        el.classList.remove('pressed'); this.held.delete(action);
+        clearTimeout(timer);
+        if (tip) { tip = false; this.onHoldEnd?.(); return; }
+        if (deferred.has(action) && e.type === 'pointerup') this.pressed.add(action);
+      };
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
     }

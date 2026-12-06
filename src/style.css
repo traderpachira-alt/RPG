@@ -430,3 +430,23 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .bmHint { margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.45; }
 @media (max-width: 700px) { .bmSide { display: none; } }
 #guideTag { pointer-events: auto; }
+
+/* ---- Basılı tutunca yetenek kartı ---- */
+#skillTip { position: fixed; z-index: 40; width: 228px; padding: 10px 12px 11px; pointer-events: none; font-size: 12px; line-height: 1.45;
+  background: var(--noise), linear-gradient(#211812, #0d0906); color: var(--text); border-radius: 4px;
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px #8c6a3d, 0 0 0 3px #1a120a, 0 10px 26px rgba(0,0,0,.75); animation: tipIn .14s ease-out; }
+@keyframes tipIn { from { opacity: 0; transform: translateX(8px) scale(.97); } }
+#skillTip .tHead { display: flex; align-items: center; gap: 9px; }
+#skillTip .tIc { width: 34px; height: 34px; flex: none; border-radius: 50%; padding: 7px; color: var(--soul);
+  background: radial-gradient(circle at 50% 30%, #40322a, #120c08); box-shadow: 0 0 0 1px #000, 0 0 0 2px #8c6a3d; }
+#skillTip .tIc .ic { width: 100%; height: 100%; }
+#skillTip h4 { margin: 0; font-family: var(--serif); font-size: 15px; font-weight: 800; color: var(--gold); letter-spacing: .3px; }
+#skillTip .tType { font-size: 10.5px; color: var(--muted); }
+#skillTip .sep { height: 1px; margin: 7px 0; background: linear-gradient(90deg, transparent, var(--bronze), transparent); }
+#skillTip .tDesc { color: #e8dcc4; }
+#skillTip .tStats { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; margin-top: 6px; font-size: 11.5px; }
+#skillTip .tStats span { color: var(--muted); }
+#skillTip .tStats b { color: #fff; text-align: right; }
+#skillTip .tLock { margin-top: 7px; color: #ff9a8a; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+#skillTip .tLock .ic { width: 13px; height: 13px; }
+#skillTip .tKey { float: right; font-family: var(--serif); font-size: 10px; color: var(--muted); border: 1px solid #5c4527; border-radius: 3px; padding: 0 4px; margin-top: 2px; }

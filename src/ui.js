@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER, SLOT_NAMES, UPGRADE, SKILLS, BUILDINGS, GEAR, MONSTERS, MAPS } from './config.js';
+import { PLAYER, SLOT_NAMES, UPGRADE, SKILLS, BUILDINGS, GEAR, MONSTERS, MAPS, SUMMON } from './config.js';
 import { INV_SLOTS, itemDef, isGear, rarity, RARITY, gearStats, gearScore } from './inventory.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -278,8 +278,19 @@ export class UI {
     ctx.fillStyle = T.ground.base; ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
     // yollar
-    ctx.strokeStyle = 'rgba(215,180,120,.45)'; ctx.lineWidth = (full ? 3 : 2.5) / k; ctx.lineCap = 'round';
-    for (const pt of game.world.paths) { ctx.beginPath(); ctx.moveTo(pt.ax, pt.az); ctx.lineTo(pt.bx, pt.bz); ctx.stroke(); }
+    // toprak yollar: oyundaki kıvrımlı yolun aynısı (World.pathDist ile aynı formül)
+    ctx.strokeStyle = hex(T.dirt ?? 0x8a6a45); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2.4, (full ? 3 : 2.2) / k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const pt of game.world.paths) {
+      const dx = pt.bx - pt.ax, dz = pt.bz - pt.az, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+      ctx.beginPath();
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 28, wob = Math.sin(t * 9 + pt.bx) * 2.2 * Math.sin(t * Math.PI);
+        const x = pt.ax + dx * t + nx * wob, z = pt.az + dz * t + nz * wob;
+        i ? ctx.lineTo(x, z) : ctx.moveTo(x, z);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     for (const z of map.zones) {
       ctx.fillStyle = 'rgba(190,50,35,.28)';
       ctx.beginPath(); ctx.arc(z.x, z.z, z.r, 0, Math.PI * 2); ctx.fill();
@@ -423,6 +434,57 @@ export class UI {
     label(game.world.map.base ? 'Üs' : 'Karakol', game.world.map.hub.x, game.world.map.hub.z - 4, '#f0d49a');
     this.#drawMarks(ctx, game, P, 0, Math.PI - game.player.root.rotation.y);
   }
+
+  /* ---------- Basılı tutunca açılan yetenek kartı ---------- */
+  showTip(action, el) {
+    const g = this.game, p = g.player, [d0, d1] = p.dmgRange, sm = p.spellMul || 1;
+    const cdMul = 1 - (p.cdr || 0), sec = (n) => `${(Math.round(n * 10) / 10).toString().replace('.', ',')} sn`;
+    const dmg = (m) => `${Math.round(d0 * m * sm)}–${Math.round(d1 * m * sm)}`;
+    let ic, name, type, desc, stats = [], lock = null, key = '';
+    const sk = SKILLS[action];
+    if (sk) {
+      ic = SKILL_ICON[action]; name = sk.name; desc = sk.desc; key = sk.key;
+      type = action === 'summon' ? 'Temel yetenek · Çağırma' : `Yetenek · Sv.${sk.lvl}`;
+      if (p.level < sk.lvl) lock = `Sv.${sk.lvl}'de açılır`;
+      if (action === 'summon') {
+        const lim = g.summonLimit(), mm = g.base.minionMul || 1;
+        stats = [['Aynı anda', `${lim} iskelet`], ['Her kullanımda', `${SUMMON.perCast(p.level)} iskelet`],
+          ['İskelet canı', Math.round(SUMMON.hp(p.level) * mm)], ['İskelet hasarı', Math.round(SUMMON.dmg(p.level) * mm)],
+          ['Ömür', sec(SUMMON.life + (g.base.lifeBonus || 0))], ['Bekleme', sec(g.summonCd())]];
+        desc += ' Sınırdayken en eski iskeletin yerini yenisi alır.';
+      } else if (action === 'shield') stats = [['Emilen hasar', sk.absorb(p.level)], ['Süre', sec(sk.dur)], ['Bekleme', sec(sk.cd * cdMul)]];
+      else if (action === 'nova') stats = [['Hasar', dmg(sk.mul)], ['Yarıçap', `${sk.radius} m`], ['Etki', 'Düşmanları geri iter'], ['Bekleme', sec(sk.cd * cdMul)]];
+      else if (action === 'drain') stats = [['Toplam hasar', dmg(sk.mul * sk.ticks)], ['İyileşme', `Hasarın %${Math.round(sk.heal * 100)}`], ['Süre', sec(sk.time)], ['Menzil', `${sk.range} m`], ['Bekleme', sec(sk.cd * cdMul)]];
+      else if (action === 'giant') stats = [['Ömür', sec(sk.life)], ['Sınır', 'İskelet sınırından sayılmaz'], ['Bekleme', sec(sk.cd * cdMul)]];
+    } else if (action === 'roll') {
+      ic = 'i-dash'; name = 'Kaçış'; type = 'Hareket'; key = 'Shift';
+      desc = 'Joystick yönüne hızla atılırsın. Atılma sırasında hasar almazsın.';
+      stats = [['Mesafe', `${Math.round(PLAYER.rollSpeed * PLAYER.rollTime)} m`], ['Bekleme', sec(PLAYER.rollCd)]];
+    } else if (action === 'potion') {
+      ic = 'i-flask'; name = 'Can İksiri'; type = 'Tüketilir'; key = 'Q';
+      desc = 'Anında can yeniler. Düşmanlardan düşer, görev ödülü olarak da verilir.';
+      stats = [['İyileşme', `${PLAYER.potionHeal} can`], ['Elinde', g.inventory.count('potion')], ['Bekleme', sec(PLAYER.potionCd)]];
+    } else if (action === 'allyAttack') {
+      ic = 'i-flag'; name = 'Saldır Emri'; type = 'Komut'; key = 'Z';
+      desc = 'Tüm iskeletlerin hedefindeki (ya da en yakın) düşmana birlikte saldırır.';
+      stats = [['Ordun', `${g.followers().length} asker`]];
+    } else if (action === 'allyRecall') {
+      ic = 'i-return'; name = 'Geri Çağır'; type = 'Komut'; key = 'X';
+      desc = 'İskeletlerin savaşmayı bırakıp hemen yanına döner.';
+      stats = [['Ordun', `${g.followers().length} asker`]];
+    } else return;
+    const tip = $('skillTip');
+    tip.innerHTML = `<div class="tHead"><div class="tIc">${icon(ic)}</div><div><h4>${esc(name)}</h4><div class="tType">${type}</div></div></div>` +
+      `<div class="sep"></div>${key ? `<span class="tKey">${key}</span>` : ''}<div class="tDesc">${esc(desc)}</div>` +
+      `<div class="tStats">${stats.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>` +
+      (lock ? `<div class="tLock">${icon('i-lock')}${lock}</div>` : '');
+    tip.classList.remove('hidden');
+    // tuşun soluna, dikeyde ortalı yerleştir
+    const r = el.getBoundingClientRect(), h = tip.offsetHeight, w = tip.offsetWidth;
+    tip.style.left = Math.max(8, r.left - w - 14) + 'px';
+    tip.style.top = Math.min(innerHeight - h - 8, Math.max(8, r.top + r.height / 2 - h / 2)) + 'px';
+  }
+  hideTip() { $('skillTip').classList.add('hidden'); }
 
   /* ---------- Envanter paneli ---------- */
   toggleInventory(force) {
